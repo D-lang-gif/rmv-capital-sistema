@@ -1,4 +1,5 @@
 export type NexusView =
+  | "escritorio"
   | "overview"
   | "wallets"
   | "journal"

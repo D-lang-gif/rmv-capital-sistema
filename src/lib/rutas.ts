@@ -1,7 +1,7 @@
 /**
  * Rutas con "#" (hash) para que cada sección tenga su propia dirección y
  * funcione al recargar la página, también en un sitio estático (GitHub Pages).
- *   #/mesa  #/libro  #/anotaciones  #/explorador  #/observatorio  #/identidad
+ *   #/escritorio  #/mesa  #/libro  #/anotaciones  #/explorador  #/observatorio  #/identidad
  *   #/banca/dashboard  #/banca/spei  … #/banca/servidor   #/apy  #/testimonio
  */
 import { useEffect } from "react";
@@ -10,6 +10,7 @@ import { useNexusStore } from "@/lib/nexus/store";
 import { useBancaStore, type BancaTab } from "@/lib/banca/store";
 
 const VISTAS: Record<NexusView, string> = {
+  escritorio: "escritorio",
   overview: "mesa",
   wallets: "libro",
   journal: "anotaciones",

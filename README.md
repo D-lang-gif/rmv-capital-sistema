@@ -96,7 +96,10 @@ sh iniciar_local.sh
    (se guarda en este navegador; no hace falta recompilar) → **Conectar con mi servidor**.
 3. En «Autorización del servidor» pega tu `RMV_STATIC_AUTH_TOKEN` (o entra con usuario/contraseña de la API).
    El token vive solo en este navegador (pestaña, o «Recordar» = localStorage); nunca en el código.
-4. Dirección por defecto al compilar: variable `VITE_RMV_API_URL` (si no existe, se usa el túnel fijo de respaldo).
+4. Dirección por defecto: `VITE_RMV_API_URL` al compilar; si no existe, el relé fijo `https://rmv-api.rmv-201258.workers.dev`
+   (Cloudflare Worker → túnel de Termux). Se puede cambiar en Banca → Servidor o en el Escritorio.
+   Tras entrar, la vista inicial es **Escritorio** (`#/escritorio`): conexiones, saldos, movimientos, SPEI/payouts y
+   comprobantes internos, actualizados cada 30 s.
 5. Los movimientos muestran el estado real de la API: Orden pendiente, Enviada al proveedor, Error del proveedor,
    Conciliada (con CEP real del proveedor), Aplicada (interna) o Cancelada. Las órdenes SPEI se concilian
    solo con el CEP que emite el banco/proveedor; cada operación de dinero manda `Idempotency-Key`.

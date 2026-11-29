@@ -1,0 +1,523 @@
+/**
+ * Escritorio único (vista inicial tras entrar): conexiones, saldos, movimientos, payouts/SPEI y
+ * comprobantes internos, todo leído de la API MAESTRA real (por el relé fijo o la dirección guardada).
+ * Se actualiza cada 30 s mientras la pestaña está visible. Sin datos inventados: si algo no responde, se dice.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  CheckCircle2,
+  FileText,
+  Landmark,
+  ListFilter,
+  Plug,
+  Power,
+  RefreshCw,
+  Server,
+  Wallet,
+  XCircle,
+} from "lucide-react";
+import {
+  aNumero,
+  api,
+  apiActiva,
+  esRele,
+  guardarApiActiva,
+  guardarUrlApi,
+  sondearSalud,
+  tokenApi,
+  urlApi,
+  type ComprobanteApi,
+  type Conexiones,
+  type CuentaApi,
+  type PayoutApi,
+  type Sonda,
+  type TxApi,
+} from "@/lib/banca/api";
+import { fmtFecha, fmtMXN } from "@/lib/banca/formato";
+import { popupAviso } from "@/lib/banca/popup";
+import { useBancaStore } from "@/lib/banca/store";
+import { useNexusStore } from "@/lib/nexus/store";
+import { cn } from "@/lib/utils";
+import { EstadoTx, LoginApi, SpeiSalida } from "@/components/banca/servidor";
+import { BotonShimmer, Card, Titulo, inputCls } from "@/components/banca/ui";
+
+const CADA_MS = 30_000;
+const PROVEEDORES: Array<[string, string]> = [
+  ["SPEI", "SPEI"],
+  ["BBVA", "BBVA"],
+  ["BANORTE", "Banorte"],
+  ["SANTANDER", "Santander"],
+  ["CONEKTA", "Conekta"],
+  ["MERCADOPAGO", "Mercado Pago"],
+  ["STRIPE", "Stripe"],
+];
+
+type Parte<T> = { datos: T | null; error: string | null };
+const vacio = <T,>(): Parte<T> => ({ datos: null, error: null });
+
+function mensaje(e: unknown) {
+  const m = e instanceof Error ? e.message : String(e);
+  if (/HTTP 404/.test(m)) return "Ruta no disponible en la API: actualiza la API (git pull + reinicio).";
+  return m;
+}
+
+export function EscritorioView() {
+  const [activa, setActiva] = useState(apiActiva);
+  const [sesion, setSesion] = useState(() => Boolean(tokenApi()));
+  const [sonda, setSonda] = useState<Sonda | null>(null);
+  const [cuentas, setCuentas] = useState<Parte<CuentaApi[]>>(vacio);
+  const [txs, setTxs] = useState<Parte<TxApi[]>>(vacio);
+  const [conex, setConex] = useState<Parte<Conexiones>>(vacio);
+  const [payouts, setPayouts] = useState<Parte<PayoutApi[]>>(vacio);
+  const [comps, setComps] = useState<Parte<ComprobanteApi[]>>(vacio);
+  const [cargando, setCargando] = useState(false);
+  const [ultima, setUltima] = useState<Date | null>(null);
+  const [pulso, setPulso] = useState(0);
+  const enCurso = useRef(false);
+
+  const cargar = useCallback(async () => {
+    if (!apiActiva() || enCurso.current) return;
+    enCurso.current = true;
+    setCargando(true);
+    try {
+      const s = await sondearSalud();
+      setSonda(s);
+      if (s.estado !== "en_linea" || !tokenApi()) return;
+      const [c, t, cx, p, cp] = await Promise.allSettled([
+        api.cuentas(),
+        api.transacciones(100),
+        api.conexiones(),
+        api.payouts(30),
+        api.comprobantes(30),
+      ]);
+      const sinToken = [c, t].some((r) => r.status === "rejected" && /401|token/i.test(mensaje(r.reason)));
+      if (sinToken) {
+        api.salir();
+        setSesion(false);
+        return;
+      }
+      const poner = <T,>(r: PromiseSettledResult<T>, set: (p: Parte<T>) => void) =>
+        set(r.status === "fulfilled" ? { datos: r.value, error: null } : { datos: null, error: mensaje(r.reason) });
+      poner(c, setCuentas);
+      poner(t, setTxs);
+      poner(cx, setConex);
+      poner(p, setPayouts);
+      poner(cp, setComps);
+      setPulso((n) => n + 1);
+    } finally {
+      enCurso.current = false;
+      setCargando(false);
+      setUltima(new Date());
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!activa) return;
+    void cargar();
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") void cargar();
+    }, CADA_MS);
+    const alVolver = () => document.visibilityState === "visible" && void cargar();
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", alVolver);
+    };
+  }, [activa, sesion, cargar]);
+
+  if (!activa) return <Conectar onListo={() => setActiva(true)} />;
+
+  const enLinea = sonda?.estado === "en_linea";
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 pb-8" data-testid="escritorio">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-[10px] tracking-[0.2em] text-fg-subtle uppercase">Banca Soberana</p>
+          <h1 className="text-2xl font-extrabold tracking-tight">Escritorio</h1>
+        </div>
+        <div className="flex items-center gap-2 text-xs text-fg-muted">
+          <span>
+            {ultima ? `Actualizado ${ultima.toLocaleTimeString("es-MX", { hour12: false })}` : "Cargando…"} · cada 30 s
+          </span>
+          <button
+            type="button"
+            onClick={() => void cargar()}
+            aria-label="Actualizar ahora"
+            className="flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 hover:text-fg"
+          >
+            <RefreshCw className={cn("size-3.5", cargando && "animate-spin")} /> Actualizar
+          </button>
+        </div>
+      </div>
+
+      <ConexionesCard sonda={sonda} conex={conex} sesion={sesion} />
+
+      {enLinea && !sesion ? (
+        <LoginApi
+          onOk={() => {
+            setSesion(true);
+          }}
+        />
+      ) : null}
+
+      {enLinea && sesion ? (
+        <>
+          <Saldos cuentas={cuentas} />
+          <Movimientos txs={txs} />
+          <div className="grid gap-4 xl:grid-cols-[3fr_2fr]">
+            <SpeiSalida pulso={pulso} onCambio={() => void cargar()} />
+            <Payouts payouts={payouts} />
+          </div>
+          <Comprobantes comps={comps} />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/* ───────────── Conectar (la API está apagada por defecto) ───────────── */
+function Conectar({ onListo }: { onListo: () => void }) {
+  const [url, setUrl] = useState(urlApi());
+  return (
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+      <h1 className="text-2xl font-extrabold tracking-tight">Escritorio</h1>
+      <Card>
+        <Titulo icon={<Plug />} sub="Relé fijo de Cloudflare → tu API en Termux">
+          Conectar con mi servidor
+        </Titulo>
+        <p className="mb-3 text-sm text-fg-muted">
+          El Escritorio lee tu API real: conexiones, saldos, movimientos, SPEI y comprobantes. La dirección por defecto es
+          el relé fijo; puedes cambiarla aquí o en Banca → Servidor.
+        </p>
+        <form
+          className="flex flex-col gap-2 sm:flex-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!guardarUrlApi(url)) {
+              void popupAviso("Dirección no válida", "Usa una dirección https://…");
+              return;
+            }
+            guardarApiActiva(true);
+            onListo();
+          }}
+        >
+          <input
+            aria-label="Dirección del servidor"
+            className={cn(inputCls, "font-mono")}
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+          />
+          <BotonShimmer type="submit" className="shrink-0">
+            <Power /> Conectar
+          </BotonShimmer>
+        </form>
+      </Card>
+    </div>
+  );
+}
+
+/* ───────────── Conexiones ───────────── */
+const TEXTO_SONDA: Record<Sonda["estado"], { t: string; d: string; ok: boolean }> = {
+  en_linea: { t: "En línea", d: "La API respondió.", ok: true },
+  tunel_caido: { t: "Túnel caído", d: "El relé responde, pero no hay túnel registrado desde Termux.", ok: false },
+  error_http: { t: "Con error", d: "Hubo respuesta, pero con error.", ok: false },
+  sin_respuesta: {
+    t: "Sin respuesta",
+    d: "No llegó respuesta legible: API o túnel apagados en Termux, o la API no permite este origen (RMV_CORS_ORIGINS).",
+    ok: false,
+  },
+  apagado: { t: "Desconectado", d: "Conexión apagada en este navegador.", ok: false },
+};
+
+function Pastilla({ ok, children, tono }: { ok: boolean; children: ReactNode; tono?: "aviso" }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+        ok
+          ? "bg-[rgba(34,197,94,0.12)] text-[#4ade80]"
+          : tono === "aviso"
+            ? "bg-[rgba(234,179,8,0.12)] text-[#facc15]"
+            : "bg-[rgba(239,68,68,0.12)] text-[#f87171]",
+      )}
+    >
+      {ok ? <CheckCircle2 className="size-3" /> : <XCircle className="size-3" />}
+      {children}
+    </span>
+  );
+}
+
+function ConexionesCard({ sonda, conex, sesion }: { sonda: Sonda | null; conex: Parte<Conexiones>; sesion: boolean }) {
+  const ir = () => {
+    useBancaStore.getState().setTab("servidor");
+    useNexusStore.getState().setView("banca");
+  };
+  const s = sonda ? TEXTO_SONDA[sonda.estado] : null;
+  const rele = esRele(sonda?.url ?? urlApi());
+  const releOk = sonda ? sonda.estado === "en_linea" || sonda.estado === "tunel_caido" || sonda.estado === "error_http" : false;
+  return (
+    <Card>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <Titulo icon={<Server />} sub="Externo (relé/túnel) y host (API en Termux)">
+          Conexiones
+        </Titulo>
+        <button type="button" onClick={ir} className="text-xs text-accent underline-offset-4 hover:underline">
+          Cambiar dirección o token
+        </button>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <Fila
+          k="API (host)"
+          v={s ? <Pastilla ok={s.ok}>{s.t}</Pastilla> : "Probando…"}
+          sub={
+            sonda?.estado === "en_linea"
+              ? `${sonda.ms} ms · v${sonda.salud?.version ?? "?"}`
+              : sonda?.http
+                ? `${s?.d} (HTTP ${sonda.http})`
+                : s?.d
+          }
+        />
+        <Fila
+          k={rele ? "Relé fijo + túnel" : "Túnel directo"}
+          v={
+            sonda ? (
+              rele ? (
+                sonda.estado === "en_linea" ? (
+                  <Pastilla ok>Relé y túnel OK</Pastilla>
+                ) : sonda.estado === "tunel_caido" ? (
+                  <Pastilla ok={false} tono="aviso">
+                    Relé OK · túnel caído
+                  </Pastilla>
+                ) : releOk ? (
+                  <Pastilla ok={false} tono="aviso">
+                    Relé responde
+                  </Pastilla>
+                ) : (
+                  <Pastilla ok={false}>Sin respuesta</Pastilla>
+                )
+              ) : (
+                <Pastilla ok={sonda.estado === "en_linea"}>{sonda.estado === "en_linea" ? "Túnel OK" : "Sin respuesta"}</Pastilla>
+              )
+            ) : (
+              "Probando…"
+            )
+          }
+          sub={sonda?.url ?? urlApi()}
+          mono
+        />
+        <Fila
+          k="Autorización"
+          v={<Pastilla ok={sesion}>{sesion ? "Con token" : "Sin token"}</Pastilla>}
+          sub={sesion ? "Guardado solo en este navegador" : "Escribe tu RMV_STATIC_AUTH_TOKEN abajo"}
+        />
+      </div>
+
+      <p className="mt-4 mb-2 text-[10px] tracking-[0.18em] text-fg-subtle uppercase">Proveedores de payout</p>
+      {conex.error ? (
+        <p className="text-sm text-fg-muted" role="status">
+          No disponible: {conex.error}
+        </p>
+      ) : !conex.datos ? (
+        <p className="text-sm text-fg-muted">{sesion && sonda?.estado === "en_linea" ? "Consultando…" : "Requiere API en línea y token."}</p>
+      ) : (
+        <>
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7" data-testid="proveedores">
+            {PROVEEDORES.map(([id, nombre]) => {
+              const ok = Boolean(conex.datos?.proveedores?.[id]?.configurado);
+              return (
+                <li key={id} className="rounded-lg bg-white/[0.04] px-3 py-2">
+                  <p className="text-sm font-medium">{nombre}</p>
+                  <Pastilla ok={ok} tono="aviso">
+                    {ok ? "Configurado" : "Sin llaves reales"}
+                  </Pastilla>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-2 text-xs text-fg-subtle">
+            Envío automático al proveedor (SPEI_AUTO_EXECUTE): {conex.datos.spei_auto_execute ? "activado" : "apagado"}. «Configurado»
+            solo indica que hay llaves con forma real; la API nunca envía las llaves.
+          </p>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function Fila({ k, v, sub, mono }: { k: string; v: ReactNode; sub?: string; mono?: boolean }) {
+  return (
+    <div className="min-w-0 rounded-lg bg-white/[0.04] px-3 py-2">
+      <p className="text-[10px] tracking-[0.16em] text-fg-subtle uppercase">{k}</p>
+      <div className="mt-1">{v}</div>
+      {sub ? <p className={cn("mt-1 truncate text-[11px] text-fg-muted", mono && "font-mono")}>{sub}</p> : null}
+    </div>
+  );
+}
+
+function Aviso({ error }: { error: string | null }) {
+  return error ? (
+    <p className="rounded-lg bg-[rgba(239,68,68,0.08)] px-3 py-2 text-sm text-[#f87171]" role="alert">
+      No disponible: {error}
+    </p>
+  ) : null;
+}
+
+/* ───────────── Cuentas y saldos ───────────── */
+function Saldos({ cuentas }: { cuentas: Parte<CuentaApi[]> }) {
+  const lista = cuentas.datos ?? [];
+  const totales = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const c of lista) m.set(c.moneda || "MXN", (m.get(c.moneda || "MXN") ?? 0) + Math.round(aNumero(c.saldo) * 100));
+    return [...m.entries()];
+  }, [lista]);
+  return (
+    <Card>
+      <Titulo icon={<Wallet />} sub={`${lista.length} cuentas en el libro interno de la API`}>
+        Cuentas y saldos
+      </Titulo>
+      <Aviso error={cuentas.error} />
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        {totales.map(([moneda, centavos]) => (
+          <div key={moneda} className="rounded-xl bg-white/[0.04] px-4 py-3">
+            <p className="text-[10px] tracking-[0.16em] text-fg-subtle uppercase">Total {moneda}</p>
+            <p className="mt-1 text-2xl font-bold tabular">
+              {moneda === "MXN" ? fmtMXN(centavos / 100) : `${(centavos / 100).toFixed(2)} ${moneda}`}
+            </p>
+          </div>
+        ))}
+        {!cuentas.error && lista.length === 0 ? <p className="text-sm text-fg-muted">Sin cuentas.</p> : null}
+      </div>
+      {lista.length ? (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-sm text-fg-muted">Ver cuentas</summary>
+          <ul className="mt-2 flex flex-col divide-y divide-border">
+            {lista.map((c) => (
+              <li key={c.id} className="flex items-center justify-between gap-3 py-2">
+                <div className="min-w-0">
+                  <p className="truncate font-mono text-sm">{c.numero}</p>
+                  <p className="truncate text-xs text-fg-subtle">{c.titular || "—"}</p>
+                </div>
+                <p className="shrink-0 font-semibold tabular">{fmtMXN(aNumero(c.saldo))}</p>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </Card>
+  );
+}
+
+/* ───────────── Movimientos ───────────── */
+function Movimientos({ txs }: { txs: Parte<TxApi[]> }) {
+  const [q, setQ] = useState("");
+  const [estado, setEstado] = useState("");
+  const lista = txs.datos ?? [];
+  const estados = useMemo(() => [...new Set(lista.map((t) => t.estado).filter(Boolean))].sort(), [lista]);
+  const filtrados = useMemo(() => {
+    const b = q.trim().toLowerCase();
+    return lista.filter(
+      (t) =>
+        (!estado || t.estado === estado) &&
+        (!b || [t.folio, t.tipo, t.concepto].some((x) => (x || "").toLowerCase().includes(b))),
+    );
+  }, [lista, q, estado]);
+  return (
+    <Card>
+      <Titulo icon={<ListFilter />} sub="Operaciones → movimientos del libro (últimos 100)">
+        Movimientos
+      </Titulo>
+      <Aviso error={txs.error} />
+      <div className="mb-2 grid gap-2 sm:grid-cols-[1fr_auto]">
+        <input
+          aria-label="Buscar movimiento"
+          className={inputCls}
+          placeholder="Buscar folio, tipo o concepto"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <select aria-label="Filtrar por estado" className={cn(inputCls, "bg-[#111a30]")} value={estado} onChange={(e) => setEstado(e.target.value)}>
+          <option value="">Todos los estados</option>
+          {estados.map((e) => (
+            <option key={e} value={e}>
+              {e}
+            </option>
+          ))}
+        </select>
+      </div>
+      <ul className="flex max-h-[28rem] flex-col divide-y divide-border overflow-y-auto" data-testid="movimientos">
+        {filtrados.map((t) => (
+          <li key={t.id} className="flex items-center justify-between gap-3 py-2">
+            <div className="min-w-0">
+              <p className="truncate text-sm">
+                <span className="mr-1.5 rounded bg-[rgba(0,212,170,0.12)] px-1.5 py-0.5 text-[10px] font-semibold text-accent">{t.tipo}</span>
+                {t.concepto || "—"}
+              </p>
+              <p className="truncate text-xs text-fg-subtle">
+                {t.fecha ? fmtFecha(t.fecha) : "—"} · <EstadoTx estado={t.estado} />
+              </p>
+            </div>
+            <div className="shrink-0 text-right">
+              <p className="font-semibold tabular">{fmtMXN(aNumero(t.monto))}</p>
+              <p className="font-mono text-[10px] text-accent">{t.folio}</p>
+            </div>
+          </li>
+        ))}
+        {!txs.error && filtrados.length === 0 ? <li className="py-3 text-sm text-fg-muted">Sin movimientos.</li> : null}
+      </ul>
+    </Card>
+  );
+}
+
+/* ───────────── Payouts (historial, solo lectura) ───────────── */
+function Payouts({ payouts }: { payouts: Parte<PayoutApi[]> }) {
+  const lista = payouts.datos ?? [];
+  return (
+    <Card>
+      <Titulo icon={<Landmark />} sub="Historial de payouts multi-proveedor (solo lectura)">
+        Payouts
+      </Titulo>
+      <Aviso error={payouts.error} />
+      <ul className="flex flex-col divide-y divide-border">
+        {lista.map((p) => (
+          <li key={p.folio} className="flex items-center justify-between gap-3 py-2">
+            <div className="min-w-0">
+              <p className="font-mono text-xs text-accent">{p.folio}</p>
+              <p className="truncate text-xs text-fg-subtle">
+                {p.proveedor} · {p.clabe || "—"} · <EstadoTx estado={p.estado} />
+              </p>
+            </div>
+            <p className="shrink-0 font-semibold tabular">{fmtMXN(aNumero(p.monto))}</p>
+          </li>
+        ))}
+        {!payouts.error && lista.length === 0 ? <li className="py-3 text-sm text-fg-muted">Sin payouts registrados.</li> : null}
+      </ul>
+    </Card>
+  );
+}
+
+/* ───────────── Comprobantes internos ───────────── */
+function Comprobantes({ comps }: { comps: Parte<ComprobanteApi[]> }) {
+  const lista = comps.datos ?? [];
+  return (
+    <Card>
+      <Titulo icon={<FileText />} sub="Emitidos por la API con base en su libro interno (no son CEP de Banxico)">
+        Comprobantes internos
+      </Titulo>
+      <Aviso error={comps.error} />
+      <ul className="flex flex-col divide-y divide-border">
+        {lista.map((c) => (
+          <li key={c.folio} className="flex items-center justify-between gap-3 py-2">
+            <div className="min-w-0">
+              <p className="font-mono text-xs text-accent">{c.folio}</p>
+              <p className="truncate text-xs text-fg-subtle">
+                {c.titulo} · {c.fecha} {c.hora} · {c.banco_destino} {c.clabe_destino} · {c.concepto}
+              </p>
+            </div>
+            <p className="shrink-0 font-semibold tabular">{fmtMXN(aNumero(c.monto))}</p>
+          </li>
+        ))}
+        {!comps.error && lista.length === 0 ? <li className="py-3 text-sm text-fg-muted">Sin comprobantes.</li> : null}
+      </ul>
+    </Card>
+  );
+}
