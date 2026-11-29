@@ -16,10 +16,10 @@
 export const TITULAR = "RAÚL MUÑOZ VILLA";
 
 /** Nombre del portal (encabezado de la sección Banca). */
-export const NOMBRE_BANCO = "RMV Capital Bank";
-export const LEMA_BANCO = "Banca Soberana";
+export const NOMBRE_BANCO = "Banca Soberana";
+export const LEMA_BANCO = "RMV Capital";
 /** Firma visible en encabezado / pie de Banca. */
-export const FIRMA_BANCA = "RMV Bank Soberano";
+export const FIRMA_BANCA = "Banca Soberana";
 export const FRASE_BANCA = "Soñar un futuro no es delito, es expresión en el mundo material.";
 export const VERSION_BANCO = "4.0";
 
@@ -33,8 +33,6 @@ export const SALDOS = {
   etc: 248597.58242645,
 };
 
-/** Firma que aparece en la tarjeta "Firma". */
-export const FIRMA = "SINCRO-SVR-99X-ALPHA";
 
 /** Cuenta de origen que aparece (solo lectura) en SPEI. */
 export const CUENTA_ORIGEN = "RMV Capital · Cuenta Soberana MXN";
@@ -96,8 +94,8 @@ export const CERTIFICADOS = [
   },
   {
     titulo: "Registro de Firmas",
-    descripcion: "Registro de la firma de sincronización del titular.",
-    codigo: FIRMA,
+    descripcion: "Registro de firmas del titular (las operaciones del servidor se firman con HMAC en la API).",
+    codigo: "RMV-FIRMAS",
   },
   {
     titulo: "Protocolo SÉPTIMO ÁNGEL",
