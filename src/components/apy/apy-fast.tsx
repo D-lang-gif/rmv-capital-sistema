@@ -85,7 +85,7 @@ export function ApyFastView() {
             </div>
           </div>
         ) : null}
-        <div className="mt-5 text-xs text-[#555]">RMV Capital Bank · RAÚL MUÑOZ VILLA</div>
+        <div className="mt-5 text-xs text-[#555]">Banca Soberana · RAÚL MUÑOZ VILLA</div>
       </div>
     </div>
   );

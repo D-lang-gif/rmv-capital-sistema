@@ -3,7 +3,7 @@ import { LOGO_BANNER, MARCA } from "./marca";
 
 const PARRAFOS = [
   "Durante quince años investigué, aprendí y me equivoqué. Conocí de cerca cómo funcionan los sistemas financieros y también sus vulnerabilidades. Al principio buscaba un beneficio propio, pero pensé en mi familia y me pregunté de qué me serviría. Me acerqué a Dios, dejé atrás las adicciones y entendí que ese tiempo también me dejó madurez, conocimiento de la economía y ganas de construir.",
-  "RMV Capital Bank · Banca Soberana nació así: con un celular, una computadora y mucha investigación. No robé ni hackeé a nadie. Simplemente estudié cómo funciona y lo construí. No es para estafar a nadie ni para hacer campaña. Respeto las leyes, y esta obra nace del derecho a crear, a manifestarse y a expresarse.",
+  "Banca Soberana (RMV Capital) nació así: con un celular, una computadora y mucha investigación. No robé ni hackeé a nadie. Simplemente estudié cómo funciona y lo construí. No es para estafar a nadie ni para hacer campaña. Respeto las leyes, y esta obra nace del derecho a crear, a manifestarse y a expresarse.",
   "Es una muestra de que nada es imposible: si el pueblo se une y decide, podemos aspirar a la soberanía económica, y algún día cambiar la forma de manejar la economía para los que menos tienen. Participar no tiene costo. Quien quiera ser parte, bienvenido.",
 ];
 
@@ -23,7 +23,7 @@ export function TestimonioView({ onVolver }: { onVolver?: () => void }) {
         <img src={LOGO_BANNER} alt="RMV Capital Soberano" className="block h-auto w-full" />
       </div>
       <div className="glass mt-6 rounded-2xl border border-[#e0b15c]/25 p-6 sm:p-8">
-        <p className="text-[11px] tracking-[0.28em] text-[#e0b15c] uppercase">RMV Capital Bank · Banca Soberana</p>
+        <p className="text-[11px] tracking-[0.28em] text-[#e0b15c] uppercase">Banca Soberana · RMV Capital</p>
         <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[#f3d28b]">Testimonio</h2>
         <div className="mt-2 h-px w-24 bg-gradient-to-r from-[#e0b15c] to-transparent" />
         <div className="mt-6 flex flex-col gap-4 text-[15px] leading-relaxed text-fg">

@@ -244,7 +244,7 @@ def health():
         'encriptacion': 'AES-256-CBC',
         'cuentas_registradas': db.execute("SELECT COUNT(*) c FROM cuentas").fetchone()['c'],
         'transacciones_totales': db.execute("SELECT COUNT(*) c FROM transacciones").fetchone()['c'],
-        'firma': 'SINCRO-SVR-99X-ALPHA',
+        'firma': 'HMAC-SHA256',
         'timestamp': ahora()
     })
 
@@ -411,7 +411,7 @@ def transaccion():
 @app.route('/api/encriptacion')
 def encriptacion():
     return jsonify({'algoritmo': 'AES-256-CBC', 'longitud_llave': 256,
-                    'modo': 'PRODUCCION', 'firma': 'SINCRO-SVR-99X-ALPHA'})
+                    'modo': 'PRODUCCION', 'firma': 'HMAC-SHA256'})
 
 
 

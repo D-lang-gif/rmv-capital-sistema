@@ -7,7 +7,7 @@
 Sistema web de **Raúl Muñoz Villa** que junta en un solo lugar, con un solo inicio de sesión:
 
 1. **Tesorería Bitcoin**: Mesa (precio BTC, altura de bloque, comisiones y gráfica de 30 días en vivo), Libro, Anotaciones, Explorador, Observatorio e Identidad.
-2. **Banca** (RMV Bank · Banca Digital Soberana v4.0): Dashboard, SPEI, Tarjetas, Pagos, Recargas, Token, Certificados y Servidor.
+2. **Banca** (Banca Soberana v4.0): Dashboard, SPEI, Tarjetas, Pagos, Recargas, Token, Certificados y Servidor.
 3. **APY Fast**: calculadora de interés compuesto (10,000 a 365 días → 20.28 % · $12,028.01 · $2,028.01).
 
 ## Acceso
@@ -90,12 +90,17 @@ sh iniciar_local.sh
 
 ### Conectar el sitio publicado con tu API
 
-1. Arranca la API en Termux y publícala con el túnel de Cloudflare (`cloudflared tunnel --url http://127.0.0.1:5000`).
-   En `.env.produccion` deja `RMV_CORS_ORIGINS=*` (o al menos `https://d-lang-gif.github.io`).
-2. En el sitio: Banca → Servidor → confirma la dirección de producción
-   (`https://roulette-rhythm-kurt-showed.trycloudflare.com`; ya no uses `127.0.0.1:5001` ni `10.24.85.184`) →
-   **Conectar con mi servidor** → entra con el usuario de la API.
-3. Para volver al modo local: **Desconectar**.
+1. Arranca la API en Termux con `RMV_STATIC_AUTH_TOKEN` (mínimo 24 caracteres, guardado fuera de git) y
+   `RMV_CORS_ORIGINS=https://d-lang-gif.github.io`; publícala con `cloudflared tunnel --url http://127.0.0.1:5000`.
+2. En el sitio: Banca → Servidor → pega la dirección `https://….trycloudflare.com` que imprime cloudflared
+   (se guarda en este navegador; no hace falta recompilar) → **Conectar con mi servidor**.
+3. En «Autorización del servidor» pega tu `RMV_STATIC_AUTH_TOKEN` (o entra con usuario/contraseña de la API).
+   El token vive solo en este navegador (pestaña, o «Recordar» = localStorage); nunca en el código.
+4. Dirección por defecto al compilar: variable `VITE_RMV_API_URL` (si no existe, se usa el túnel fijo de respaldo).
+5. Los movimientos muestran el estado real de la API: Orden pendiente, Enviada al proveedor, Error del proveedor,
+   Conciliada (con CEP real del proveedor), Aplicada (interna) o Cancelada. Las órdenes SPEI se concilian
+   solo con el CEP que emite el banco/proveedor; cada operación de dinero manda `Idempotency-Key`.
+6. Para volver al modo local: **Desconectar**.
 
 Variables de entorno: `RMV_HOME`, `RMV_PROD`, `RMV_KEYS_FILE`, `RMV_DB_PATH`, `RMV_MODULES_DIR`,
 `RMV_CREDENTIALS_FILE`, `RMV_API_HOST`, `RMV_API_PORT` (5001), `RMV_CORS_ORIGINS`, `RMV_ADMIN_PASSWORD`,
@@ -125,4 +130,4 @@ Que el repositorio sea público no da permiso de copiarlo, modificarlo ni reutil
 se necesita permiso escrito del autor. Texto completo en [LICENSE](LICENSE).
 
 ---
-RMV Capital Bank © 2026 · Autor: RAÚL MUÑOZ VILLA
+Banca Soberana · RMV Capital © 2026 · Autor: RAÚL MUÑOZ VILLA

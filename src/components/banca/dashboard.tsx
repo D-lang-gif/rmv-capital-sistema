@@ -1,6 +1,7 @@
-import { Bitcoin, Coins, Fingerprint, RotateCcw, Wallet } from "lucide-react";
-import { FIRMA, SALDOS, TARJETAS, TITULAR, type Tarjeta } from "@/lib/banca/datos";
+import { Bitcoin, Coins, RotateCcw, Server, Wallet } from "lucide-react";
+import { SALDOS, TARJETAS, TITULAR, type Tarjeta } from "@/lib/banca/datos";
 import { enmascarar, fmtCripto, fmtFecha, fmtMXN } from "@/lib/banca/formato";
+import { apiActiva } from "@/lib/banca/api";
 import { popupConfirmar } from "@/lib/banca/popup";
 import { saldoDisponible, useBancaStore } from "@/lib/banca/store";
 import { useNetwork } from "@/lib/nexus/queries";
@@ -24,7 +25,7 @@ export function Dashboard() {
           tono="text-bitcoin"
         />
         <Stat icon={<Coins />} label="ETC" valor={fmtCripto(SALDOS.etc)} sub="Ethereum Classic" tono="text-[#3ab83a]" />
-        <Stat icon={<Fingerprint />} label="Firma" valor={FIRMA} sub="Firma activa" tono="text-accent" mono />
+        <Stat icon={<Server />} label="Servidor" valor={apiActiva() ? "Conexión activa" : "Modo local"} sub="Banca → Servidor" tono="text-accent" />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
