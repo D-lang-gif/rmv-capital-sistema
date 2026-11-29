@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   FileText,
   Landmark,
+  LineChart,
   ListFilter,
   Plug,
   Power,
@@ -26,6 +27,7 @@ import {
   sondearSalud,
   tokenApi,
   urlApi,
+  type BanxicoResumen,
   type ComprobanteApi,
   type Conexiones,
   type CuentaApi,
@@ -70,6 +72,7 @@ export function EscritorioView() {
   const [conex, setConex] = useState<Parte<Conexiones>>(vacio);
   const [payouts, setPayouts] = useState<Parte<PayoutApi[]>>(vacio);
   const [comps, setComps] = useState<Parte<ComprobanteApi[]>>(vacio);
+  const [banxico, setBanxico] = useState<Parte<BanxicoResumen>>(vacio);
   const [cargando, setCargando] = useState(false);
   const [ultima, setUltima] = useState<Date | null>(null);
   const [pulso, setPulso] = useState(0);
@@ -83,12 +86,13 @@ export function EscritorioView() {
       const s = await sondearSalud();
       setSonda(s);
       if (s.estado !== "en_linea" || !tokenApi()) return;
-      const [c, t, cx, p, cp] = await Promise.allSettled([
+      const [c, t, cx, p, cp, bx] = await Promise.allSettled([
         api.cuentas(),
         api.transacciones(100),
         api.conexiones(),
         api.payouts(30),
         api.comprobantes(30),
+        api.banxico(),
       ]);
       const sinToken = [c, t].some((r) => r.status === "rejected" && /401|token/i.test(mensaje(r.reason)));
       if (sinToken) {
@@ -103,6 +107,7 @@ export function EscritorioView() {
       poner(cx, setConex);
       poner(p, setPayouts);
       poner(cp, setComps);
+      poner(bx, setBanxico);
       setPulso((n) => n + 1);
     } finally {
       enCurso.current = false;
@@ -162,6 +167,7 @@ export function EscritorioView() {
 
       {enLinea && sesion ? (
         <>
+          <IndicadoresBanxico banxico={banxico} />
           <Saldos cuentas={cuentas} />
           <Movimientos txs={txs} />
           <div className="grid gap-4 xl:grid-cols-[3fr_2fr]">
@@ -360,6 +366,72 @@ function Aviso({ error }: { error: string | null }) {
       No disponible: {error}
     </p>
   ) : null;
+}
+
+
+/* ───────────── Indicadores Banxico ───────────── */
+const ETIQUETAS_BX: Array<[string, string, (v: number) => string]> = [
+  ["udis", "UDIS", (v) => v.toLocaleString("es-MX", { minimumFractionDigits: 6, maximumFractionDigits: 6 })],
+  ["tipo_cambio", "Tipo de cambio USD/MXN", (v) => v.toLocaleString("es-MX", { minimumFractionDigits: 4, maximumFractionDigits: 4 })],
+  ["tasa_objetivo", "Tasa objetivo", (v) => `${v.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`],
+  ["cetes_28", "CETES 28 días", (v) => `${v.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`],
+  ["tiie_28", "TIIE 28 días", (v) => `${v.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`],
+];
+
+function datoBanxico(datos: BanxicoResumen | null, id: string) {
+  if (datos?.por_serie?.[id]) return datos.por_serie[id];
+  const indic = Object.values(datos?.indicadores || {});
+  const porId = indic.find((x) => x.id === id);
+  if (porId) return porId;
+  const claves: Record<string, string[]> = {
+    udis: ["udis"],
+    tipo_cambio: ["tipo de cambio", "fix"],
+    tasa_objetivo: ["objetivo"],
+    cetes_28: ["cetes"],
+    tiie_28: ["tiie"],
+  };
+  const needles = claves[id] || [id];
+  return indic.find((x) => {
+    const t = `${x.titulo || ""} ${Object.keys(datos?.indicadores || {}).find((k) => datos?.indicadores[k] === x) || ""}`.toLowerCase();
+    return needles.some((n) => t.includes(n));
+  });
+}
+
+function IndicadoresBanxico({ banxico }: { banxico: Parte<BanxicoResumen> }) {
+  const items = ETIQUETAS_BX.map(([id, etiqueta, fmt]) => {
+    const d = datoBanxico(banxico.datos, id);
+    const n = d && Number(d.valor);
+    return {
+      id,
+      etiqueta,
+      texto: d && Number.isFinite(n) ? fmt(n as number) : "—",
+      fecha: d?.fecha || "",
+    };
+  });
+  const hay = items.some((i) => i.texto !== "—");
+  return (
+    <Card>
+      <Titulo icon={<LineChart />} sub={banxico.datos?.fuente ? `${banxico.datos.fuente} · lectura oficial, caché de 10 min en la API` : "SIE de Banxico (UDIS, tipo de cambio, tasas)"}>
+        Indicadores Banxico
+      </Titulo>
+      <Aviso error={banxico.error} />
+      {!banxico.error && !banxico.datos ? <p className="text-sm text-fg-muted">Consultando…</p> : null}
+      {!banxico.error && banxico.datos && !hay ? (
+        <p className="text-sm text-fg-muted">Sin datos vigentes (Banxico publicó N/E).</p>
+      ) : null}
+      {hay ? (
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" data-testid="indicadores-banxico">
+          {items.map((i) => (
+            <li key={i.id} className="rounded-xl bg-white/[0.04] px-3 py-3">
+              <p className="text-[10px] tracking-[0.16em] text-fg-subtle uppercase">{i.etiqueta}</p>
+              <p className="mt-1 text-lg font-bold tabular">{i.texto}</p>
+              {i.fecha ? <p className="mt-1 text-[11px] text-fg-muted">{i.fecha}</p> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </Card>
+  );
 }
 
 /* ───────────── Cuentas y saldos ───────────── */

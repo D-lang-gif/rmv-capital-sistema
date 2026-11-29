@@ -227,19 +227,21 @@ async function pedir<T>(ruta: string, init: RequestInit = {}, ms = 5000, idempot
     } catch {
       throw new Error("Sin conexión con el servidor");
     }
-    const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+    const data = (await res.json().catch(() => ({}))) as T & { error?: string; detalle?: string };
     if (res.status === 401) throw new Error(data?.error || "Token no válido o vencido (401)");
-    if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+    if (!res.ok) throw new Error(data?.error || data?.detalle || `HTTP ${res.status}`);
     return data;
   } finally {
     clearTimeout(t);
   }
 }
 
+export type BanxicoIndicador = { valor: number | string; fecha: string; id?: string; titulo?: string };
 export type BanxicoResumen = {
   consultado_at: string;
   fuente: string;
-  indicadores: Record<string, { valor: number | string; fecha: string }>;
+  indicadores: Record<string, BanxicoIndicador>;
+  por_serie?: Record<string, BanxicoIndicador>;
 };
 export type PasarelaStats = { total: number; pendientes: number; conciliados: number; monto_total: Monto; timestamp: string };
 export type PasarelaOp = {
