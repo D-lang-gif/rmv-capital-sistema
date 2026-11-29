@@ -73,10 +73,9 @@ function ServidorApagado({ onActivar }: { onActivar: () => void }) {
             <Smartphone className="mt-0.5 size-4 shrink-0 text-accent" />
             <span>
               La <b className="text-fg">API MAESTRA</b> (Flask) corre en tu teléfono (Termux) y se publica por el
-              túnel de Cloudflare. Cada vez que reinicias <code className="font-mono text-xs">cloudflared</code> la
-              dirección <code className="font-mono text-xs">https://….trycloudflare.com</code> cambia: pégala aquí
-              (se guarda en este navegador, no hace falta recompilar). Por defecto:{" "}
-              <code className="font-mono text-xs break-all">{API_POR_DEFECTO}</code>.
+              relé fijo de Cloudflare, que no cambia al reiniciar el túnel. La dirección por defecto es{" "}
+              <code className="font-mono text-xs break-all">{API_POR_DEFECTO}</code>. Solo pega otra si usas un
+              túnel distinto (se guarda en este navegador, no hace falta recompilar).
             </span>
           </p>
           <p>
@@ -90,7 +89,7 @@ function ServidorApagado({ onActivar }: { onActivar: () => void }) {
           onSubmit={(e) => {
             e.preventDefault();
             if (!guardarUrlApi(url)) {
-              void popupAviso("Dirección no válida", "Usa una dirección https://… (por ejemplo la de trycloudflare).");
+              void popupAviso("Dirección no válida", "Usa una dirección https://… (por defecto el relé fijo).");
               return;
             }
             onActivar();
@@ -98,7 +97,7 @@ function ServidorApagado({ onActivar }: { onActivar: () => void }) {
         >
           <input
             aria-label="Dirección del servidor"
-            placeholder="https://….trycloudflare.com"
+            placeholder={API_POR_DEFECTO}
             className={cn(inputCls, "font-mono")}
             value={url}
             onChange={(e) => setUrl(e.target.value)}
@@ -176,7 +175,7 @@ function ServidorActivo({ onApagar }: { onApagar: () => void }) {
           onSubmit={(e) => {
             e.preventDefault();
             if (!guardarUrlApi(url)) {
-              void popupAviso("Dirección no válida", "Usa una dirección https://… (por ejemplo la de trycloudflare).");
+              void popupAviso("Dirección no válida", "Usa una dirección https://… (por defecto el relé fijo).");
               return;
             }
             setUrl(urlApi());
@@ -185,7 +184,7 @@ function ServidorActivo({ onApagar }: { onApagar: () => void }) {
         >
           <input
             aria-label="Dirección del servidor"
-            placeholder="https://….trycloudflare.com"
+            placeholder={API_POR_DEFECTO}
             className={cn(inputCls, "font-mono")}
             value={url}
             onChange={(e) => setUrl(e.target.value)}
@@ -220,8 +219,8 @@ function ServidorActivo({ onApagar }: { onApagar: () => void }) {
           </dl>
         ) : estado === "local" ? (
           <p className="mt-3 text-sm text-fg-muted">
-            Sin conexión con el servidor en <span className="font-mono">{urlApi()}</span>. Revisa que esté
-            encendido (en tu teléfono o PC), que la dirección del túnel sea la actual y que permita este origen
+            Sin conexión con el servidor en <span className="font-mono">{urlApi()}</span>. Revisa que la API y el
+            relé fijo estén encendidos en Termux, y que permita este origen
             (<span className="font-mono">RMV_CORS_ORIGINS</span>).
             Las demás pestañas siguen funcionando en modo local.
           </p>
