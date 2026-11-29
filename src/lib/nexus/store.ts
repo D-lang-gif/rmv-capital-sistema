@@ -39,7 +39,7 @@ export const useNexusStore = create<NexusState>()(
       authed: false,
       rol: "admin",
       usuarioId: null,
-      view: "overview",
+      view: "escritorio",
       wallets: SEED_WALLETS,
       journal: [],
       whales: SEED_WHALES,
@@ -49,7 +49,13 @@ export const useNexusStore = create<NexusState>()(
         } catch {
           /* sin almacenamiento */
         }
-        set({ authed: true, rol, usuarioId: rol === "admin" ? null : usuarioId, view: "overview" });
+        // Tras entrar, la vista inicial es siempre el Escritorio (aunque la dirección tenga otra sección).
+        try {
+          if (rol === "admin") window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#/escritorio`);
+        } catch {
+          /* sin historial */
+        }
+        set({ authed: true, rol, usuarioId: rol === "admin" ? null : usuarioId, view: "escritorio" });
       },
       logout: () => {
         useUsuariosStore.getState().detener();
@@ -59,7 +65,7 @@ export const useNexusStore = create<NexusState>()(
         } catch {
           /* sin almacenamiento */
         }
-        set({ authed: false, rol: "admin", usuarioId: null, view: "overview" });
+        set({ authed: false, rol: "admin", usuarioId: null, view: "escritorio" });
       },
       setView: (view) => set({ view }),
       addWallet: (wallet) => {
