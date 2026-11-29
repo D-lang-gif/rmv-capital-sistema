@@ -90,7 +90,7 @@ export function MiCuentaApp() {
         )}
 
         <footer className="mt-2 border-t border-border pt-4 text-center">
-          <p className="text-xs font-medium tracking-[0.14em] text-fg-muted">RMV Capital Bank © 2026 · {FIRMA_BANCA.toUpperCase()}</p>
+          <p className="text-xs font-medium tracking-[0.14em] text-fg-muted">{FIRMA_BANCA} · RMV Capital © 2026</p>
           <div className="mt-1"><Frase /></div>
         </footer>
       </div>

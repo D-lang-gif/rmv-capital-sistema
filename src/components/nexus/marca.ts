@@ -4,4 +4,4 @@ import ESCUDO from "@/assets/logo-rmv-escudo";
 
 export const LOGO_BANNER = BANNER;
 export const LOGO_ESCUDO = ESCUDO;
-export const MARCA = "RMV Bank Soberano";
+export const MARCA = "Banca Soberana";

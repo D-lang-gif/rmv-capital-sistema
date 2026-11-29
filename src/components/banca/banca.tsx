@@ -96,7 +96,7 @@ export function BancaView() {
 
       <footer className="mt-4 border-t border-border pt-4 text-center">
         <p className="text-xs font-medium tracking-[0.14em] text-fg-muted">
-          RMV Capital Bank © 2026 · {FIRMA_BANCA.toUpperCase()}
+          {FIRMA_BANCA} · RMV Capital © 2026
         </p>
         <p className="mt-1 text-[11px] text-fg-muted italic">{FRASE_BANCA}</p>
       </footer>
