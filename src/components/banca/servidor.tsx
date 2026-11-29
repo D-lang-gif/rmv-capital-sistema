@@ -298,7 +298,7 @@ function ServidorActivo({ onApagar }: { onApagar: () => void }) {
   );
 }
 
-function LoginApi({ onOk }: { onOk: () => void }) {
+export function LoginApi({ onOk }: { onOk: () => void }) {
   const [token, setToken] = useState("");
   const [usuario, setUsuario] = useState("");
   const [password, setPassword] = useState("");
@@ -385,7 +385,7 @@ function LoginApi({ onOk }: { onOk: () => void }) {
 }
 
 /** Etiqueta honesta del estado que reporta la API. */
-function EstadoTx({ estado }: { estado: string }) {
+export function EstadoTx({ estado }: { estado: string }) {
   const i = estadoInfo(estado);
   return (
     <span
@@ -489,7 +489,7 @@ function TransferenciaApi({ cuentas, onHecha }: { cuentas: CuentaApi[]; onHecha:
 }
 
 /* ───────────── SPEI de salida (módulo spei_outbound.py) ───────────── */
-function SpeiSalida() {
+export function SpeiSalida({ pulso = 0, onCambio }: { pulso?: number; onCambio?: () => void } = {}) {
   const [ordenes, setOrdenes] = useState<SpeiOrden[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [clabe, setClabe] = useState("");
@@ -512,7 +512,7 @@ function SpeiSalida() {
   }, []);
   useEffect(() => {
     void cargar();
-  }, [cargar]);
+  }, [cargar, pulso]);
 
   async function crearOrden(e: FormEvent) {
     e.preventDefault();
@@ -533,6 +533,7 @@ function SpeiSalida() {
       setMonto("");
       setFolio(r.folio);
       void cargar();
+      onCambio?.();
       await popupRegistrada([...filas, ["Estado", estadoInfo(r.estado).etiqueta]], r.folio);
     } catch (err) {
       await popupAviso("No se registró", err instanceof Error ? err.message : String(err), "error");
@@ -553,6 +554,7 @@ function SpeiSalida() {
       setCep("");
       setReferencia("");
       void cargar();
+      onCambio?.();
       await popupAviso("Orden conciliada", `${r.folio_spei || folio} · ${estadoInfo(r.estado).etiqueta}`);
     } catch (err) {
       await popupAviso("No se concilió", err instanceof Error ? err.message : String(err), "error");

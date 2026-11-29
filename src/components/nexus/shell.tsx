@@ -5,6 +5,7 @@ import {
   Landmark,
   LayoutDashboard,
   LogOut,
+  MonitorSmartphone,
   Menu,
   ScrollText,
   Search,
@@ -27,6 +28,7 @@ import { auth, db } from "@/lib/firebase/app";
 import { signOut } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { ApyFastView } from "@/components/apy/apy-fast";
+import { EscritorioView } from "@/components/escritorio/escritorio";
 import type { NexusView } from "@/lib/nexus/types";
 import { useRutaHash } from "@/lib/rutas";
 import { ExplorerView } from "./explorer";
@@ -41,6 +43,7 @@ import { WalletsView } from "./wallets";
 import { WhalesView } from "./whales";
 
 const NAV: Array<{ id: NexusView; label: string; icon: typeof LayoutDashboard }> = [
+  { id: "escritorio", label: "Escritorio", icon: MonitorSmartphone },
   { id: "overview", label: "Mesa", icon: LayoutDashboard },
   { id: "wallets", label: "Libro", icon: Wallet },
   { id: "journal", label: "Anotaciones", icon: BookOpen },
@@ -202,7 +205,7 @@ function NexusShell() {
           </main>
         </div>
 
-        {view !== "banca" && view !== "apy" && view !== "testimonio" ? (
+        {view !== "escritorio" && view !== "banca" && view !== "apy" && view !== "testimonio" ? (
           <div className="hidden w-72 shrink-0 xl:block">
             <LiveRail />
           </div>
@@ -283,6 +286,8 @@ function NavList({
 
 function ViewBody({ view }: { view: NexusView }) {
   switch (view) {
+    case "escritorio":
+      return <EscritorioView />;
     case "overview":
       return <OverviewView />;
     case "wallets":

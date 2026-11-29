@@ -6,7 +6,7 @@
  * Dirección del servidor (en este orden):
  *   1. La que el usuario pegó en Banca → Servidor (localStorage, sin recompilar).
  *   2. VITE_RMV_API_URL al compilar.
- *   3. URL_PRODUCCION_CF (túnel fijo, solo como respaldo).
+ *   3. URL_RELE_FIJO: relé fijo de Cloudflare Worker que reenvía al túnel de Termux (no cambia al reiniciar).
  *
  * Autorización: el usuario escribe en tiempo de ejecución su RMV_STATIC_AUTH_TOKEN o entra con
  * usuario/contraseña (JWT). Nunca se guarda un token en el código ni en el repositorio.
@@ -15,18 +15,21 @@ const CLAVE_URL = "rmv-api-url";
 const CLAVE_TOKEN = "rmv-api-token";
 const CLAVE_ACTIVA = "rmv-api-activa";
 
-/** Túnel de respaldo (cloudflared). Cambia al reiniciar: pega la nueva dirección en Banca → Servidor. */
+/** Relé fijo (Cloudflare Worker → túnel de Termux). Dirección por defecto. */
+export const URL_RELE_FIJO = "https://rmv-api.rmv-201258.workers.dev";
+/** @deprecated túnel trycloudflare anterior; se conserva solo para reconocerlo y migrarlo al relé fijo. */
 export const URL_PRODUCCION_CF = "https://roulette-rhythm-kurt-showed.trycloudflare.com";
 
-/** Direcciones de pruebas viejas (localhost / IP de red local) que ya no sirven desde GitHub Pages. */
+/** Direcciones viejas que ya no sirven desde GitHub Pages (se cambian por la dirección por defecto). */
 const URLS_LEGACY = [
+  URL_PRODUCCION_CF,
   "http://10.24.85.184:5001",
   "http://10.24.85.184",
   "https://10.24.85.184:5001",
 ];
 
 export const API_POR_DEFECTO = (
-  (import.meta.env.VITE_RMV_API_URL as string | undefined)?.trim() || URL_PRODUCCION_CF
+  (import.meta.env.VITE_RMV_API_URL as string | undefined)?.trim() || URL_RELE_FIJO
 ).replace(/\/+$/, "");
 
 /** Normaliza y valida una dirección: https://… (o http://localhost / 127.0.0.1 para pruebas en la PC). */
@@ -143,6 +146,8 @@ export const ESTADOS: Record<string, { etiqueta: string; detalle: string; tono: 
   CONCILIADA: { etiqueta: "Conciliada", detalle: "Cuadrada con un comprobante externo del proveedor.", tono: "ok" },
   APLICADA: { etiqueta: "Aplicada (interna)", detalle: "Movimiento entre cuentas del libro interno.", tono: "ok" },
   CANCELADA: { etiqueta: "Cancelada", detalle: "Sin efecto.", tono: "neutro" },
+  ENVIADO: { etiqueta: "Enviado (sin confirmar)", detalle: "El proveedor aceptó la solicitud; falta comprobante.", tono: "pendiente" },
+  FALLIDO: { etiqueta: "Fallido", detalle: "Ningún proveedor lo aceptó. No se movió dinero.", tono: "error" },
   CONFIRMADA: { etiqueta: "Confirmada (registro anterior)", detalle: "Estado de registros previos al endurecimiento.", tono: "neutro" },
 };
 export function estadoInfo(e: string | null | undefined) {
@@ -160,6 +165,49 @@ export function nuevaLlaveIdempotencia(): string {
 }
 
 export type Salud = { status: string; version?: string; timestamp?: string };
+
+/** ¿La dirección es el relé fijo (Cloudflare Worker)? */
+export function esRele(u: string = urlApi()): boolean {
+  try {
+    return new URL(u).hostname.endsWith(".workers.dev");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Prueba de salud con latencia (ruta pública /api/health, sin token).
+ *  - "en_linea": la API respondió.
+ *  - "tunel_caido": el relé respondió 503 {status:"offline"} (túnel no registrado o caído).
+ *  - "error_http": hubo respuesta pero con error (p. ej. 502).
+ *  - "sin_respuesta": no se pudo leer respuesta (túnel/API apagados, Cloudflare 530 sin CORS, o sin red).
+ */
+export type Sonda = {
+  estado: "en_linea" | "tunel_caido" | "error_http" | "sin_respuesta" | "apagado";
+  ms: number | null;
+  http: number | null;
+  salud: Salud | null;
+  url: string;
+};
+export async function sondearSalud(ms = 8000): Promise<Sonda> {
+  const url = urlApi();
+  if (!apiActiva()) return { estado: "apagado", ms: null, http: null, salud: null, url };
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  const t0 = performance.now();
+  try {
+    const res = await fetch(`${url}/api/health`, { signal: ctrl.signal, cache: "no-store" });
+    const dt = Math.round(performance.now() - t0);
+    const data = (await res.json().catch(() => null)) as (Salud & { status?: string }) | null;
+    if (res.ok) return { estado: "en_linea", ms: dt, http: res.status, salud: data, url };
+    if (res.status === 503 && data?.status === "offline") return { estado: "tunel_caido", ms: dt, http: 503, salud: null, url };
+    return { estado: "error_http", ms: dt, http: res.status, salud: null, url };
+  } catch {
+    return { estado: "sin_respuesta", ms: null, http: null, salud: null, url };
+  } finally {
+    clearTimeout(t);
+  }
+}
 export type CuentaApi = { id: number; numero: string; titular: string; saldo: Monto; moneda: string; activa: number; creada: string };
 export type TxApi = { id: number; folio: string; tipo: string; monto: Monto; concepto: string; estado: string; firma: string; fecha: string };
 
@@ -220,6 +268,32 @@ export type SpeiOrden = {
   conciliado: number;
   creado: string | null;
 };
+export type Conexiones = {
+  proveedores: Record<string, { configurado: boolean }>;
+  spei_auto_execute: boolean;
+  timestamp: string;
+};
+export type PayoutApi = {
+  folio: string;
+  proveedor: string;
+  monto: Monto;
+  clabe: string;
+  nombre: string | null;
+  concepto: string | null;
+  estado: string;
+  creado: string | null;
+};
+export type ComprobanteApi = {
+  folio: string;
+  fecha: string;
+  hora: string;
+  banco_destino: string;
+  clabe_destino: string;
+  monto: Monto;
+  concepto: string;
+  creado: string | null;
+  titulo: string;
+};
 export type SpeiConfig = { modo: string; auto_execute: boolean; proveedor_url_configurada: boolean; flujo: string };
 
 export const api = {
@@ -249,6 +323,10 @@ export const api = {
       llave,
     ),
   speiConfig: () => pedir<SpeiConfig>("/api/spei/config"),
+  /** Solo lectura: por proveedor {configurado}. Nunca trae llaves. */
+  conexiones: () => pedir<Conexiones>("/api/conexiones"),
+  payouts: (limite = 50) => pedir<PayoutApi[]>(`/api/payout/listar?limite=${limite}`),
+  comprobantes: (limite = 50) => pedir<ComprobanteApi[]>(`/api/comprobante/listar?limite=${limite}`),
   speiOrdenes: () => pedir<SpeiOrden[]>("/api/spei/ordenes"),
   /** Crea una orden SPEI de salida (queda en ORDEN_PENDIENTE; no se paga sola). */
   speiOrden: (
