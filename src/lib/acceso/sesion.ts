@@ -37,7 +37,7 @@ async function asegurarAdmin(user: User): Promise<void> {
   const perfil = doc(db, "usuarios", user.uid);
   if (!(await getDoc(perfil)).exists()) {
     await setDoc(perfil, {
-      usuario: USUARIO_ADMIN, nombre: "RMV Bank Soberano", correo: "", telefono: "", tipo: "persona",
+      usuario: USUARIO_ADMIN, nombre: "Banca Soberana", correo: "", telefono: "", tipo: "persona",
       rol: "admin", estado: "activa", debeCambiarClave: false, creadoEn: new Date().toISOString(), bajaEn: null,
     });
   }

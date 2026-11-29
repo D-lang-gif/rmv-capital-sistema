@@ -77,7 +77,7 @@ export function LoginScreen() {
             <ShieldCheck className="size-3" /> BANCA SOBERANA
           </span>
           <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
-            <span className="text-gradient">RMV Capital Bank · Banca Soberana</span>
+            <span className="text-gradient">Banca Soberana · RMV Capital</span>
           </h1>
           <p className="mt-3 max-w-sm text-sm text-[#f3d28b] italic">
             Soñar un futuro no es delito, es expresión en el mundo material.
@@ -155,7 +155,7 @@ export function LoginScreen() {
         </button>
 
         <p className="mt-8 text-center font-mono text-[11px] tracking-wide text-fg-subtle">
-          RMV Capital Bank © 2026 · v{VERSION}
+          Banca Soberana · RMV Capital © 2026 · v{VERSION}
         </p>
         <p className="mt-1 text-center text-[11px] tracking-wide text-fg-subtle" data-testid="autor">
           {MARCA} · Todos los derechos reservados
