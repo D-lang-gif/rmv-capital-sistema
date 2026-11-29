@@ -25,7 +25,14 @@ export function Dashboard() {
           tono="text-bitcoin"
         />
         <Stat icon={<Coins />} label="ETC" valor={fmtCripto(SALDOS.etc)} sub="Ethereum Classic" tono="text-[#3ab83a]" />
-        <Stat icon={<Server />} label="Servidor" valor={apiActiva() ? "Conexión activa" : "Modo local"} sub="Banca → Servidor" tono="text-accent" />
+        <button
+          type="button"
+          className="text-left"
+          aria-label="Ir a Banca, pestaña Servidor"
+          onClick={() => useBancaStore.getState().setTab("servidor")}
+        >
+          <Stat icon={<Server />} label="Servidor" valor={apiActiva() ? "Conexión activa" : "Modo local"} sub="Banca → Servidor" tono="text-accent" />
+        </button>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">

@@ -91,9 +91,10 @@ sh iniciar_local.sh
 ### Conectar el sitio publicado con tu API
 
 1. Arranca la API en Termux con `RMV_STATIC_AUTH_TOKEN` (mínimo 24 caracteres, guardado fuera de git) y
-   `RMV_CORS_ORIGINS=https://d-lang-gif.github.io`; publícala con `cloudflared tunnel --url http://127.0.0.1:5000`.
-2. En el sitio: Banca → Servidor → pega la dirección `https://….trycloudflare.com` que imprime cloudflared
-   (se guarda en este navegador; no hace falta recompilar) → **Conectar con mi servidor**.
+   `RMV_CORS_ORIGINS=https://d-lang-gif.github.io`. Publícala con el relé fijo de Cloudflare Worker
+   (no cambia al reiniciar el túnel): `https://rmv-api.rmv-201258.workers.dev`.
+2. En el sitio: Escritorio o Banca → Servidor → **Conectar con mi servidor**. La dirección por defecto
+   ya es el relé fijo; solo pega otra si usas un túnel distinto (se guarda en este navegador).
 3. En «Autorización del servidor» pega tu `RMV_STATIC_AUTH_TOKEN` (o entra con usuario/contraseña de la API).
    El token vive solo en este navegador (pestaña, o «Recordar» = localStorage); nunca en el código.
 4. Dirección por defecto: `VITE_RMV_API_URL` al compilar; si no existe, el relé fijo `https://rmv-api.rmv-201258.workers.dev`
