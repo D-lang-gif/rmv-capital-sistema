@@ -25,9 +25,11 @@ import {
   esRele,
   guardarApiActiva,
   guardarUrlApi,
+  listaDe,
   sondearSalud,
   tokenApi,
   urlApi,
+  type BanxicoIndicador,
   type BanxicoResumen,
   type ComprobanteApi,
   type ComprobanteVerificacion,
@@ -45,6 +47,7 @@ import { useNexusStore } from "@/lib/nexus/store";
 import { cn } from "@/lib/utils";
 import { EstadoTx, LoginApi, SpeiSalida } from "@/components/banca/servidor";
 import { BotonShimmer, Card, Titulo, inputCls } from "@/components/banca/ui";
+import { ErrorTarjeta } from "@/components/nexus/error-pantalla";
 
 const CADA_MS = 30_000;
 const PROVEEDORES: Array<[string, string]> = [
@@ -166,8 +169,14 @@ export function EscritorioView() {
         </div>
       </div>
 
-      <ConexionesCard sonda={sonda} conex={conex} sesion={sesion} />
-      {enLinea ? <ServiciosCard mods={mods} /> : null}
+      <ErrorTarjeta nombre="Conexiones">
+        <ConexionesCard sonda={sonda} conex={conex} sesion={sesion} />
+      </ErrorTarjeta>
+      {enLinea ? (
+        <ErrorTarjeta nombre="Servicios de tu servidor">
+          <ServiciosCard mods={mods} />
+        </ErrorTarjeta>
+      ) : null}
 
       {enLinea && !sesion ? (
         <LoginApi
@@ -179,14 +188,26 @@ export function EscritorioView() {
 
       {enLinea && sesion ? (
         <>
-          <IndicadoresBanxico banxico={banxico} />
-          <Saldos cuentas={cuentas} />
-          <Movimientos txs={txs} />
+          <ErrorTarjeta nombre="Indicadores Banxico">
+            <IndicadoresBanxico banxico={banxico} />
+          </ErrorTarjeta>
+          <ErrorTarjeta nombre="Cuentas y saldos">
+            <Saldos cuentas={cuentas} />
+          </ErrorTarjeta>
+          <ErrorTarjeta nombre="Movimientos">
+            <Movimientos txs={txs} />
+          </ErrorTarjeta>
           <div className="grid gap-4 xl:grid-cols-[3fr_2fr]">
-            <SpeiSalida pulso={pulso} onCambio={() => void cargar()} />
-            <Payouts payouts={payouts} />
+            <ErrorTarjeta nombre="SPEI de salida">
+              <SpeiSalida pulso={pulso} onCambio={() => void cargar()} />
+            </ErrorTarjeta>
+            <ErrorTarjeta nombre="Payouts">
+              <Payouts payouts={payouts} />
+            </ErrorTarjeta>
           </div>
-          <Comprobantes comps={comps} />
+          <ErrorTarjeta nombre="Comprobantes internos RMV">
+            <Comprobantes comps={comps} />
+          </ErrorTarjeta>
         </>
       ) : null}
     </div>
@@ -390,9 +411,21 @@ const ETIQUETAS_BX: Array<[string, string, (v: number) => string]> = [
   ["tiie_28", "TIIE 28 días", (v) => `${v.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`],
 ];
 
+function filasBanxico(datos: BanxicoResumen | null): BanxicoIndicador[] {
+  const crudo = datos?.indicadores as unknown;
+  const valores = Array.isArray(crudo)
+    ? crudo
+    : crudo && typeof crudo === "object"
+      ? Object.values(crudo)
+      : [];
+  const extra = datos?.por_serie && typeof datos.por_serie === "object" ? Object.values(datos.por_serie) : [];
+  return [...valores, ...extra].filter((x): x is BanxicoIndicador => !!x && typeof x === "object");
+}
+
 function datoBanxico(datos: BanxicoResumen | null, id: string) {
-  if (datos?.por_serie?.[id]) return datos.por_serie[id];
-  const indic = Object.values(datos?.indicadores || {});
+  const directo = datos?.por_serie && typeof datos.por_serie === "object" ? datos.por_serie[id] : undefined;
+  if (directo && typeof directo === "object") return directo;
+  const indic = filasBanxico(datos);
   const porId = indic.find((x) => x.id === id);
   if (porId) return porId;
   const claves: Record<string, string[]> = {
@@ -403,8 +436,10 @@ function datoBanxico(datos: BanxicoResumen | null, id: string) {
     tiie_28: ["tiie"],
   };
   const needles = claves[id] || [id];
+  const mapa = datos?.indicadores && !Array.isArray(datos.indicadores) && typeof datos.indicadores === "object" ? datos.indicadores : null;
   return indic.find((x) => {
-    const t = `${x.titulo || ""} ${Object.keys(datos?.indicadores || {}).find((k) => datos?.indicadores[k] === x) || ""}`.toLowerCase();
+    const clave = mapa ? Object.keys(mapa).find((k) => mapa[k] === x) || "" : "";
+    const t = `${x.titulo || ""} ${clave}`.toLowerCase();
     return needles.some((n) => t.includes(n));
   });
 }
@@ -448,7 +483,7 @@ function IndicadoresBanxico({ banxico }: { banxico: Parte<BanxicoResumen> }) {
 
 /* ───────────── Cuentas y saldos ───────────── */
 function Saldos({ cuentas }: { cuentas: Parte<CuentaApi[]> }) {
-  const lista = cuentas.datos ?? [];
+  const lista = listaDe<CuentaApi>(cuentas.datos, ["cuentas"]);
   const totales = useMemo(() => {
     const m = new Map<string, number>();
     for (const c of lista) m.set(c.moneda || "MXN", (m.get(c.moneda || "MXN") ?? 0) + Math.round(aNumero(c.saldo) * 100));
@@ -475,8 +510,8 @@ function Saldos({ cuentas }: { cuentas: Parte<CuentaApi[]> }) {
         <details className="mt-3">
           <summary className="cursor-pointer text-sm text-fg-muted">Ver cuentas</summary>
           <ul className="mt-2 flex flex-col divide-y divide-border">
-            {lista.map((c) => (
-              <li key={c.id} className="flex items-center justify-between gap-3 py-2">
+            {lista.map((c, i) => (
+              <li key={c.id ?? c.numero ?? i} className="flex items-center justify-between gap-3 py-2">
                 <div className="min-w-0">
                   <p className="truncate font-mono text-sm">{c.numero}</p>
                   <p className="truncate text-xs text-fg-subtle">{c.titular || "—"}</p>
@@ -495,7 +530,7 @@ function Saldos({ cuentas }: { cuentas: Parte<CuentaApi[]> }) {
 function Movimientos({ txs }: { txs: Parte<TxApi[]> }) {
   const [q, setQ] = useState("");
   const [estado, setEstado] = useState("");
-  const lista = txs.datos ?? [];
+  const lista = listaDe<TxApi>(txs.datos, ["transacciones", "txs"]);
   const estados = useMemo(() => [...new Set(lista.map((t) => t.estado).filter(Boolean))].sort(), [lista]);
   const filtrados = useMemo(() => {
     const b = q.trim().toLowerCase();
@@ -529,8 +564,8 @@ function Movimientos({ txs }: { txs: Parte<TxApi[]> }) {
         </select>
       </div>
       <ul className="flex max-h-[28rem] flex-col divide-y divide-border overflow-y-auto" data-testid="movimientos">
-        {filtrados.map((t) => (
-          <li key={t.id} className="flex items-center justify-between gap-3 py-2">
+        {filtrados.map((t, i) => (
+          <li key={t.id ?? t.folio ?? i} className="flex items-center justify-between gap-3 py-2">
             <div className="min-w-0">
               <p className="truncate text-sm">
                 <span className="mr-1.5 rounded bg-[rgba(0,212,170,0.12)] px-1.5 py-0.5 text-[10px] font-semibold text-accent">{t.tipo}</span>
@@ -554,7 +589,7 @@ function Movimientos({ txs }: { txs: Parte<TxApi[]> }) {
 
 /* ───────────── Payouts (historial, solo lectura) ───────────── */
 function Payouts({ payouts }: { payouts: Parte<PayoutApi[]> }) {
-  const lista = payouts.datos ?? [];
+  const lista = listaDe<PayoutApi>(payouts.datos, ["payouts", "ordenes"]);
   return (
     <Card>
       <Titulo icon={<Landmark />} sub="Historial de payouts multi-proveedor (solo lectura)">
@@ -562,8 +597,8 @@ function Payouts({ payouts }: { payouts: Parte<PayoutApi[]> }) {
       </Titulo>
       <Aviso error={payouts.error} />
       <ul className="flex flex-col divide-y divide-border">
-        {lista.map((p) => (
-          <li key={p.folio} className="flex items-center justify-between gap-3 py-2">
+        {lista.map((p, i) => (
+          <li key={p.folio ?? i} className="flex items-center justify-between gap-3 py-2">
             <div className="min-w-0">
               <p className="font-mono text-xs text-accent">{p.folio}</p>
               <p className="truncate text-xs text-fg-subtle">
@@ -600,10 +635,17 @@ function ServiciosCard({ mods }: { mods: Parte<ModulosApi> }) {
     useBancaStore.getState().setTab("comprobantes");
     useNexusStore.getState().setView("banca");
   };
-  const activos = Object.entries(mods.datos ?? {})
-    .filter(([, v]) => v)
-    .map(([k]) => ETIQUETA_MODULO[k] || k)
-    .filter((n) => n !== "banxico_token");
+  const crudo = mods.datos as unknown;
+  const activos = (
+    Array.isArray(crudo)
+      ? crudo
+          .map((x) => (typeof x === "string" ? x : x && typeof x === "object" && "nombre" in (x as object) ? String((x as { nombre: unknown }).nombre) : ""))
+          .filter(Boolean)
+          .map((k) => ETIQUETA_MODULO[k] || k)
+      : Object.entries(crudo && typeof crudo === "object" ? crudo : {})
+          .filter(([, v]) => v)
+          .map(([k]) => ETIQUETA_MODULO[k] || k)
+  ).filter((n) => n !== "banxico_token");
   // El servicio de comprobantes existe en la API aunque /api/modulos aún no lo enumere.
   if (!activos.some((n) => /comprobante/i.test(n))) activos.push("Comprobantes internos RMV");
   return (
@@ -633,7 +675,7 @@ function ServiciosCard({ mods }: { mods: Parte<ModulosApi> }) {
 }
 
 function Comprobantes({ comps }: { comps: Parte<ComprobanteApi[]> }) {
-  const lista = comps.datos ?? [];
+  const lista = listaDe<ComprobanteApi>(comps.datos, ["comprobantes"]);
   const [clave, setClave] = useState("");
   const [verif, setVerif] = useState<ComprobanteVerificacion | null>(null);
   const [busy, setBusy] = useState(false);
@@ -691,8 +733,8 @@ function Comprobantes({ comps }: { comps: Parte<ComprobanteApi[]> }) {
       ) : null}
       <Aviso error={comps.error} />
       <ul className="flex flex-col divide-y divide-border">
-        {lista.map((c) => (
-          <li key={c.folio} className="flex items-center justify-between gap-3 py-2">
+        {lista.map((c, i) => (
+          <li key={c.folio ?? i} className="flex items-center justify-between gap-3 py-2">
             <div className="min-w-0">
               <p className="font-mono text-xs text-accent">{c.folio}</p>
               <p className="truncate text-xs text-fg-subtle">

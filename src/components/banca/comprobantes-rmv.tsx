@@ -4,6 +4,7 @@ import {
   aNumero,
   api,
   apiActiva,
+  listaDe,
   tokenApi,
   type ComprobanteApi,
   type ComprobanteVerificacion,
@@ -12,6 +13,7 @@ import {
 import { fmtMXN } from "@/lib/banca/formato";
 import { popupAviso } from "@/lib/banca/popup";
 import { BotonShimmer, Campo, Card, Titulo, inputCls } from "./ui";
+import { ErrorTarjeta } from "@/components/nexus/error-pantalla";
 
 const AVISO =
   "Estos son comprobantes internos de RMV Capital, firmados por el sistema. No son un CEP oficial de Banxico ni un documento de gobierno.";
@@ -41,7 +43,7 @@ export function ComprobantesRmv() {
       .comprobantes(50)
       .then((r) => {
         if (vivo) {
-          setLista(r);
+          setLista(listaDe(r, ["comprobantes"]));
           setErrorLista(null);
         }
       })
@@ -95,6 +97,7 @@ export function ComprobantesRmv() {
   }
 
   return (
+    <ErrorTarjeta nombre="Comprobantes internos RMV">
     <div className="flex flex-col gap-4" data-testid="comprobantes-rmv">
       <Card>
         <Titulo icon={<ShieldCheck />} sub={AVISO}>
@@ -196,8 +199,8 @@ export function ComprobantesRmv() {
         </Titulo>
         {errorLista ? <p className="text-sm text-danger">{errorLista}</p> : null}
         <ul className="flex flex-col divide-y divide-border">
-          {lista.map((c) => (
-            <li key={c.folio} className="flex items-center justify-between gap-3 py-2">
+          {lista.map((c, i) => (
+            <li key={c.folio ?? i} className="flex items-center justify-between gap-3 py-2">
               <div className="min-w-0">
                 <p className="font-mono text-xs text-accent">{c.folio}</p>
                 <p className="truncate text-xs text-fg-subtle">
@@ -214,5 +217,6 @@ export function ComprobantesRmv() {
         </ul>
       </Card>
     </div>
+    </ErrorTarjeta>
   );
 }

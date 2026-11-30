@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   Activity,
   ArrowUpRight,
@@ -12,7 +12,7 @@ import {
 import { cambiarClavePropia } from "@/lib/acceso/sesion";
 import { FIRMA_BANCA, LEMA_BANCO, NOMBRE_BANCO } from "@/lib/banca/datos";
 import { popupAviso } from "@/lib/banca/popup";
-import { aNumero, estadoInfo, montoParaApi, nuevaLlaveIdempotencia } from "@/lib/banca/api";
+import { aNumero, estadoInfo, listaDe, montoParaApi, nuevaLlaveIdempotencia } from "@/lib/banca/api";
 import {
   MENSAJE_ORDEN,
   afiliadoApi,
@@ -27,6 +27,7 @@ import { hashAfiliado, leerHashAfiliado, type AfiliadoTab } from "@/lib/rutas";
 import { useNexusStore } from "@/lib/nexus/store";
 import { BadgeSoberana, CLAVE_MINIMA, CuentaCard, EstadoNube, Frase, MovimientosInternos } from "./usuarios";
 import { BotonShimmer, Campo, Card, Titulo, inputCls } from "./ui";
+import { ErrorTarjeta } from "@/components/nexus/error-pantalla";
 
 const MENU: Array<{ id: AfiliadoTab; label: string; icon: typeof Landmark }> = [
   { id: "status", label: "Status", icon: Landmark },
@@ -43,8 +44,13 @@ const MENU: Array<{ id: AfiliadoTab; label: string; icon: typeof Landmark }> = [
 export function AfiliadoApp() {
   const uid = useNexusStore((s) => s.usuarioId);
   const logout = useNexusStore((s) => s.logout);
-  const uNube = useUsuariosStore((s) => s.usuarios.find((x) => x.id === uid || x.usuario === uid));
-  const cuentasNube = useUsuariosStore((s) => s.cuentas.filter((c) => c.usuarioId === uNube?.id));
+  const usuarios = useUsuariosStore((s) => s.usuarios);
+  const cuentasTodas = useUsuariosStore((s) => s.cuentas);
+  const uNube = useMemo(() => usuarios.find((x) => x.id === uid || x.usuario === uid), [usuarios, uid]);
+  const cuentasNube = useMemo(
+    () => cuentasTodas.filter((c) => c.usuarioId === uNube?.id),
+    [cuentasTodas, uNube?.id],
+  );
   const nube = useUsuariosStore((s) => s.nube);
   const conApi = !!tokenAfiliado();
 
@@ -188,20 +194,38 @@ export function AfiliadoApp() {
             </nav>
 
             {tab === "status" && (
-              <StatusVista
-                estado={estado}
-                usuario={usuario}
-                nombre={nombre}
-                status={status}
-                cuentasNube={cuentasNube}
-                conApi={conApi}
-                errorApi={errorApi}
-              />
+              <ErrorTarjeta nombre="Status">
+                <StatusVista
+                  estado={estado}
+                  usuario={usuario}
+                  nombre={nombre}
+                  status={status}
+                  cuentasNube={cuentasNube}
+                  conApi={conApi}
+                  errorApi={errorApi}
+                />
+              </ErrorTarjeta>
             )}
-            {tab === "operaciones" && <OperacionesVista conApi={conApi} />}
-            {tab === "envios" && <EnviosVista conApi={conApi} cuentas={status?.cuentas ?? []} onHecho={() => void recargarStatus()} />}
-            {tab === "pagos" && <PagosVista conApi={conApi} cuentas={status?.cuentas ?? []} onHecho={() => void recargarStatus()} />}
-            {tab === "token" && <TokenVista conApi={conApi} />}
+            {tab === "operaciones" && (
+              <ErrorTarjeta nombre="Operaciones">
+                <OperacionesVista conApi={conApi} />
+              </ErrorTarjeta>
+            )}
+            {tab === "envios" && (
+              <ErrorTarjeta nombre="Envíos">
+                <EnviosVista conApi={conApi} cuentas={listaDe(status?.cuentas, ["cuentas"])} onHecho={() => void recargarStatus()} />
+              </ErrorTarjeta>
+            )}
+            {tab === "pagos" && (
+              <ErrorTarjeta nombre="Pagos">
+                <PagosVista conApi={conApi} cuentas={listaDe(status?.cuentas, ["cuentas"])} onHecho={() => void recargarStatus()} />
+              </ErrorTarjeta>
+            )}
+            {tab === "token" && (
+              <ErrorTarjeta nombre="Token digital">
+                <TokenVista conApi={conApi} />
+              </ErrorTarjeta>
+            )}
           </>
         )}
 
@@ -248,6 +272,7 @@ function StatusVista({
   errorApi: string | null;
 }) {
   const saldo = conApi ? aNumero(status?.saldo_libro) : cuentasNube.reduce((s, c) => s + (c.saldo || 0), 0);
+  const cuentasApi = listaDe(status?.cuentas, ["cuentas"]);
   const activa = String(estado).toLowerCase() === "activa" || String(estado).includes("activa");
   return (
     <div className="flex flex-col gap-5">
@@ -269,14 +294,14 @@ function StatusVista({
         </Card>
       </div>
       {conApi ? (
-        (status?.cuentas ?? []).length === 0 ? (
+        cuentasApi.length === 0 ? (
           <Card>
             <p className="text-sm text-fg-muted">Aún no tienes cuentas en el libro. El administrador puede emitirte una.</p>
           </Card>
         ) : (
           <div className="grid gap-3">
-            {status!.cuentas.map((c) => (
-              <Card key={c.numero}>
+            {cuentasApi.map((c, i) => (
+              <Card key={c.numero ?? i}>
                 <p className="text-[10px] tracking-[0.16em] text-fg-subtle uppercase">Cuenta del libro</p>
                 <p className="mt-1 font-mono text-sm">{c.numero}</p>
                 <p className="text-gradient mt-1 text-xl font-bold tabular">{fmtMXN(aNumero(c.saldo))}</p>
@@ -306,7 +331,8 @@ function filaFecha(o: OperacionAfiliado) {
 }
 
 function ListaOperaciones({ items }: { items: OperacionAfiliado[] }) {
-  if (!items.length) {
+  const filas = listaDe<OperacionAfiliado>(items, ["operaciones", "envios", "pagos"]);
+  if (!filas.length) {
     return (
       <Card>
         <p className="text-sm text-fg-muted">No hay movimientos todavía.</p>
@@ -315,10 +341,10 @@ function ListaOperaciones({ items }: { items: OperacionAfiliado[] }) {
   }
   return (
     <div className="flex flex-col gap-2">
-      {items.map((o) => {
+      {filas.map((o, i) => {
         const est = estadoInfo(o.estado);
         return (
-          <Card key={`${o.folio}-${filaFecha(o)}`} className="flex flex-col gap-1">
+          <Card key={`${o.folio || i}-${filaFecha(o)}`} className="flex flex-col gap-1">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className="font-mono text-xs text-fg-muted">{o.folio}</p>
               <p className="text-gradient font-mono text-sm font-semibold tabular">{fmtMXN(aNumero(o.monto))}</p>
@@ -344,7 +370,7 @@ function OperacionesVista({ conApi }: { conApi: boolean }) {
     afiliadoApi
       .operaciones()
       .then((r) => {
-        if (vivo) setItems(r.operaciones || []);
+        if (vivo) setItems(listaDe(r, ["operaciones"]));
       })
       .catch((e) => {
         if (vivo) setError(mensajeError(e));
@@ -405,7 +431,7 @@ function EnviosVista({
 
   async function cargar() {
     const r = await afiliadoApi.envios();
-    setLista(r.envios || []);
+    setLista(listaDe(r, ["envios"]));
   }
   useEffect(() => {
     if (!conApi) return;
@@ -510,7 +536,7 @@ function PagosVista({
 
   async function cargar() {
     const r = await afiliadoApi.pagos();
-    setLista(r.pagos || []);
+    setLista(listaDe(r, ["pagos"]));
   }
   useEffect(() => {
     if (!conApi) return;

@@ -12,6 +12,7 @@ import {
   montoParaApi,
   nuevaLlaveIdempotencia,
   tokenApi,
+  listaDe,
   tokenRecordado,
   urlApi,
   type BanxicoResumen,
@@ -503,7 +504,7 @@ export function SpeiSalida({ pulso = 0, onCambio }: { pulso?: number; onCambio?:
 
   const cargar = useCallback(async () => {
     try {
-      setOrdenes(await api.speiOrdenes());
+      setOrdenes(listaDe(await api.speiOrdenes(), ["ordenes"]));
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -614,8 +615,8 @@ export function SpeiSalida({ pulso = 0, onCambio }: { pulso?: number; onCambio?:
       </div>
       {error ? <p className="mt-3 text-sm text-fg-muted">No disponible: {error}</p> : null}
       <ul className="mt-3 flex flex-col divide-y divide-border" data-testid="spei-ordenes">
-        {ordenes.map((o) => (
-          <li key={o.folio} className="flex items-center justify-between gap-3 py-2">
+        {ordenes.map((o, i) => (
+          <li key={o.folio ?? i} className="flex items-center justify-between gap-3 py-2">
             <button type="button" className="min-w-0 text-left" onClick={() => setFolio(o.folio)}>
               <p className="font-mono text-xs text-accent">{o.folio}</p>
               <p className="truncate text-xs text-fg-subtle">
