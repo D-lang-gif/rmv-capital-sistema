@@ -1,7 +1,8 @@
-import { FormEvent, useMemo, useState } from "react";
-import { ArrowLeftRight, CreditCard, Eye, KeyRound, Landmark, Lock, Plus, Search, ShieldCheck, Unlock, UserMinus, UserPlus, Users } from "lucide-react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { ArrowLeftRight, CreditCard, Eye, KeyRound, Landmark, Lock, Plus, Search, Server, ShieldCheck, Unlock, UserMinus, UserPlus, Users } from "lucide-react";
 import { CREDENCIAL } from "@/lib/acceso/credencial";
 import { FRASE_BANCA } from "@/lib/banca/datos";
+import { api, apiActiva, tokenApi, type AfiliadoAdmin } from "@/lib/banca/api";
 import { fmtFecha, fmtMXN } from "@/lib/banca/formato";
 import { popupAviso, popupConfirmar, popupRegistrada } from "@/lib/banca/popup";
 import { mensajeError, useUsuariosStore, type CuentaInterna, type TarjetaInterna, type TipoUsuario } from "@/lib/banca/usuarios";
@@ -30,12 +31,13 @@ export function Frase() {
 export const USUARIO_VALIDO = /^[a-z0-9._-]{3,24}$/;
 export const CLAVE_MINIMA = 8;
 
-type Vista = "registro" | "lista" | "transferir" | "movimientos";
+type Vista = "registro" | "lista" | "transferir" | "movimientos" | "servidor";
 const VISTAS: Array<{ id: Vista; label: string; icon: typeof Users }> = [
   { id: "registro", label: "Registro", icon: UserPlus },
   { id: "lista", label: "Usuarios", icon: Users },
   { id: "transferir", label: "Transferir", icon: ArrowLeftRight },
   { id: "movimientos", label: "Movimientos", icon: Landmark },
+  { id: "servidor", label: "Afiliados del servidor", icon: Server },
 ];
 
 export function Usuarios({ vistaInicial = "registro" }: { vistaInicial?: Vista }) {
@@ -78,6 +80,7 @@ export function Usuarios({ vistaInicial = "registro" }: { vistaInicial?: Vista }
       {vista === "lista" && (detalle ? <Detalle id={detalle} onVolver={() => setDetalle(null)} /> : <Lista onVer={setDetalle} />)}
       {vista === "transferir" && <Transferir />}
       {vista === "movimientos" && <MovimientosInternos />}
+      {vista === "servidor" && <AfiliadosServidor />}
     </div>
   );
 }
@@ -124,7 +127,7 @@ function Registro({ onCreado }: { onCreado: (id: string) => void }) {
   return (
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <Titulo icon={<UserPlus />} sub="Alta de usuario con acceso propio (se guarda en la nube)">
+        <Titulo icon={<UserPlus />} sub="Alta de usuario con acceso propio (nube). Si el servidor está conectado, también queda afiliado en la API para Envíos, Pagos y Token digital.">
           Registro de usuarios
         </Titulo>
         <BadgeSoberana />
@@ -486,5 +489,135 @@ export function MovimientosInternos({ titulo = "Movimientos internos" }: { titul
         </ul>
       )}
     </Card>
+  );
+}
+
+
+/* ─────────────────────── Afiliados en la API MAESTRA ─────────────────────── */
+function AfiliadosServidor() {
+  const [lista, setLista] = useState<AfiliadoAdmin[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [nombre, setNombre] = useState("");
+  const [usuario, setUsuario] = useState("");
+  const [clave, setClave] = useState("");
+  const [saldo, setSaldo] = useState("0.00");
+  const [busy, setBusy] = useState(false);
+  const conectado = apiActiva() && !!tokenApi();
+
+  async function cargar() {
+    setError(null);
+    const r = await api.listarAfiliados();
+    setLista(r.usuarios || []);
+  }
+
+  useEffect(() => {
+    if (!conectado) return;
+    void cargar().catch((e) => setError(mensajeError(e)));
+  }, [conectado]);
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    const us = usuario.trim().toLowerCase();
+    const n = nombre.trim();
+    if (n.length < 3) return popupAviso("Nombre no válido", "Escribe el nombre o razón social.");
+    if (!USUARIO_VALIDO.test(us)) return popupAviso("Usuario no válido", "3 a 24 caracteres: letras minúsculas, números, punto, guion.");
+    if (clave.length < CLAVE_MINIMA) return popupAviso("Contraseña muy corta", `Mínimo ${CLAVE_MINIMA} caracteres.`);
+    setBusy(true);
+    try {
+      await api.crearAfiliado({ usuario: us, password: clave, nombre: n, saldo_inicial: saldo.trim() || "0.00" });
+      setNombre("");
+      setUsuario("");
+      setClave("");
+      setSaldo("0.00");
+      popupAviso("Afiliado creado", "Ya puede entrar en el portal con ese usuario y la contraseña temporal. Se le pedirá cambiarla.", "info");
+      await cargar();
+    } catch (err) {
+      popupAviso("No se pudo crear en el servidor", mensajeError(err), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onBaja(u: string) {
+    const okc = await popupConfirmar("¿Dar de baja a @" + u + "?", [
+      ["Efecto", "Ya no podrá entrar al menú de afiliado."],
+    ]);
+    if (!okc) return;
+    try {
+      await api.bajaAfiliado(u);
+      popupAviso("Baja registrada", "El afiliado ya no tiene acceso.", "info");
+      await cargar();
+    } catch (err) {
+      popupAviso("No se pudo dar de baja", mensajeError(err), "error");
+    }
+  }
+
+  if (!conectado) {
+    return (
+      <Card>
+        <Titulo icon={<Server />} sub="Necesitas Banca → Servidor conectado, con tu token de administrador.">
+          Afiliados del servidor
+        </Titulo>
+        <p className="text-sm text-fg-muted">
+          Conecta el servidor y vuelve aquí para dar de alta afiliados que usarán el menú Status, Operaciones, Envíos, Pagos y Token digital.
+          Cada uno entra con su usuario y contraseña; solo ve lo suyo.
+        </p>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <Card>
+        <Titulo icon={<Server />} sub="Alta directa en la API MAESTRA. El afiliado entra al portal con este usuario.">
+          Registrar afiliado en el servidor
+        </Titulo>
+        <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2" noValidate autoComplete="off">
+          <Campo label="Nombre" htmlFor="af-nombre">
+            <input id="af-nombre" className={inputCls} value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={80} />
+          </Campo>
+          <Campo label="Usuario (para iniciar sesión)" htmlFor="af-usuario" hint="minúsculas, números, . _ -">
+            <input id="af-usuario" autoCapitalize="none" spellCheck={false} className={inputCls} value={usuario} onChange={(e) => setUsuario(e.target.value.toLowerCase())} maxLength={24} />
+          </Campo>
+          <Campo label="Contraseña temporal" htmlFor="af-clave" hint={`Mínimo ${CLAVE_MINIMA} caracteres`}>
+            <input id="af-clave" type="password" autoComplete="new-password" className={inputCls} value={clave} onChange={(e) => setClave(e.target.value)} />
+          </Campo>
+          <Campo label="Saldo inicial del libro (MXN)" htmlFor="af-saldo" hint="Registro interno; no mueve dinero de un banco">
+            <input id="af-saldo" inputMode="decimal" className={inputCls} value={saldo} onChange={(e) => setSaldo(e.target.value)} />
+          </Campo>
+          <div className="sm:col-span-2">
+            <BotonShimmer type="submit" disabled={busy} className="self-start">
+              <UserPlus /> {busy ? "Creando…" : "Registrar en el servidor"}
+            </BotonShimmer>
+          </div>
+        </form>
+      </Card>
+      {error ? <p className="text-sm text-danger">{error}</p> : null}
+      <Card>
+        <Titulo icon={<Users />} sub={lista ? `${lista.length} afiliado(s)` : "Cargando…"}>
+          Afiliados en el servidor
+        </Titulo>
+        <div className="mt-3 flex flex-col gap-2">
+          {(lista || []).map((u) => (
+            <div key={u.usuario} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2">
+              <div>
+                <p className="text-sm font-medium">{u.nombre || u.usuario} · <span className="font-mono">@{u.usuario}</span></p>
+                <p className="text-xs text-fg-muted">
+                  {u.estado} · saldo del libro {fmtMXN(Number(u.saldo_libro) || 0)} · {u.cuentas?.length || 0} cuenta(s)
+                </p>
+              </div>
+              {u.estado !== "baja" ? (
+                <button type="button" onClick={() => void onBaja(u.usuario)} className="flex h-8 items-center gap-1 rounded-lg border border-border px-2 text-xs text-fg-muted hover:text-fg">
+                  <UserMinus className="size-3.5" /> Dar de baja
+                </button>
+              ) : (
+                <span className="text-xs text-fg-muted">Baja</span>
+              )}
+            </div>
+          ))}
+          {lista && lista.length === 0 ? <p className="text-sm text-fg-muted">Todavía no hay afiliados en el servidor.</p> : null}
+        </div>
+      </Card>
+    </div>
   );
 }

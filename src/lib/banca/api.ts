@@ -349,4 +349,28 @@ export const api = {
       15000,
       llave,
     ),
+  /** Alta de un afiliado en la API (admin, servidor conectado). No devuelve la contraseña. */
+  crearAfiliado: (d: { usuario: string; password: string; nombre: string; saldo_inicial?: string }) =>
+    pedir<AfiliadoAdmin>("/api/usuarios", { method: "POST", body: JSON.stringify(d) }, 8000),
+  listarAfiliados: () => pedir<{ usuarios: AfiliadoAdmin[]; total: number }>("/api/usuarios"),
+  bajaAfiliado: (usuario: string) =>
+    pedir<AfiliadoAdmin>(`/api/usuarios/${encodeURIComponent(usuario)}/baja`, { method: "POST", body: "{}" }),
+  cuentaAfiliado: (usuario: string, saldo_inicial = "0.00") =>
+    pedir<{ status: string; usuario: string; numero: string }>(
+      `/api/usuarios/${encodeURIComponent(usuario)}/cuenta`,
+      { method: "POST", body: JSON.stringify({ saldo_inicial }) },
+    ),
+};
+
+export type AfiliadoAdmin = {
+  usuario: string;
+  nombre: string;
+  rol: string;
+  estado: string;
+  debe_cambiar_clave: boolean;
+  creado: string;
+  cuentas: { numero: string; saldo: Monto; moneda: string; activa: number }[];
+  saldo_libro: Monto;
+  cuenta_nueva?: string;
+  status?: string;
 };
