@@ -452,7 +452,7 @@ function EnviosVista({
         { clabe: cl, monto: m, concepto: concepto.trim() || "Envío SPEI", beneficiario: beneficiario.trim(), cuenta_origen: origen || undefined },
         nuevaLlaveIdempotencia(),
       );
-      popupAviso("Envío registrado", r.mensaje || MENSAJE_ORDEN, "info");
+      popupAviso("Envío registrado", r.folio ? `${MENSAJE_ORDEN} · ${r.folio}` : MENSAJE_ORDEN, "info");
       setClabe("");
       setMonto("");
       setConcepto("");
@@ -556,7 +556,7 @@ function PagosVista({
         { destino: destino.trim(), monto: m, concepto: concepto.trim() || "Pago", cuenta_origen: origen || undefined },
         nuevaLlaveIdempotencia(),
       );
-      popupAviso("Pago registrado", r.mensaje || MENSAJE_ORDEN, "info");
+      popupAviso("Pago registrado", r.folio ? `${MENSAJE_ORDEN} · ${r.folio}` : MENSAJE_ORDEN, "info");
       setDestino("");
       setMonto("");
       setConcepto("");
