@@ -36,6 +36,7 @@ import { ExplorerView } from "./explorer";
 import { IdentityView } from "./identity";
 import { JournalView } from "./journal";
 import { LiveRail } from "./live-rail";
+import { ErrorPantalla } from "./error-pantalla";
 import { LoginScreen } from "./login-screen";
 import { LOGO_ESCUDO, MARCA } from "./marca";
 import { TestimonioView } from "./testimonio";
@@ -66,7 +67,11 @@ export function NexusApp() {
     let vivo = true;
     (async () => {
       try {
-        await auth.authStateReady();
+        // Si Firebase no responde, no dejar la página en negro.
+        await Promise.race([
+          auth.authStateReady(),
+          new Promise<void>((r) => setTimeout(r, 8000)),
+        ]);
         const ses = sessionStorage.getItem(SESSION_KEY);
         if (!useNexusStore.getState().authed) {
           if (ses === "1") useNexusStore.setState({ authed: true, rol: "admin", usuarioId: null });
@@ -116,10 +121,19 @@ export function NexusApp() {
     useUsuariosStore.getState().iniciar(rol, usuarioId);
     return () => useUsuariosStore.getState().detener();
   }, [authed, rol, usuarioId]);
-  if (!ready) return <div className="min-h-dvh" />;
+  if (!ready) {
+    return (
+      <div className="nexus-grid nexus-vignette flex min-h-dvh flex-col items-center justify-center gap-3 px-5">
+        <p className="text-sm text-fg-muted">Cargando sesión…</p>
+      </div>
+    );
+  }
   if (!authed) return <LoginScreen />;
-  if (rol === "usuario") return <AfiliadoApp />;
-  return <NexusShell />;
+  return (
+    <ErrorPantalla onSalir={() => useNexusStore.getState().logout()}>
+      {rol === "usuario" ? <AfiliadoApp /> : <NexusShell />}
+    </ErrorPantalla>
+  );
 }
 
 function NexusShell() {

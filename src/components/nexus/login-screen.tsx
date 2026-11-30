@@ -2,7 +2,7 @@ import { FormEvent, useState } from "react";
 import { BookOpenText, Eye, EyeOff, Loader2, LogIn, ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { popupAviso } from "@/lib/banca/popup";
+import { toast } from "sonner";
 import { iniciarSesion } from "@/lib/acceso/sesion";
 import { VERSION } from "@/lib/nexus/config";
 import { useNexusStore } from "@/lib/nexus/store";
@@ -42,7 +42,8 @@ export function LoginScreen() {
         setPass("");
         if (r.rol === "admin") {
           entrar("admin");
-          if (r.aviso) void popupAviso("Nube sin conexión", r.aviso, "info");
+          // Aviso no bloqueante: un modal oscuro tapaba el Escritorio en el teléfono.
+          if (r.aviso) toast.message("Nube sin conexión", { description: r.aviso, duration: 8000 });
         } else entrar("usuario", r.uid, r.origen === "api" ? "api" : "nube");
       } else {
         await new Promise((res) => setTimeout(res, 350));

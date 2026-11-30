@@ -93,7 +93,18 @@ export function AfiliadoApp() {
     if (uNube?.baja) logout();
   }, [uNube?.baja, logout]);
 
-  if (uNube?.baja) return null;
+  if (uNube?.baja) {
+    return (
+      <div className="nexus-grid nexus-vignette flex min-h-dvh flex-col items-center justify-center gap-4 px-4 text-center">
+        <BadgeSoberana />
+        <p className="text-sm text-fg-muted">Esta cuenta no tiene acceso.</p>
+        <button type="button" onClick={logout} className="flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs text-fg-muted hover:text-fg">
+          <LogOut className="size-3.5" /> Salir
+        </button>
+      </div>
+    );
+  }
+
 
   const debeCambiar = conApi ? !!status?.debe_cambiar_clave : !!uNube?.debeCambiarClave;
   const nombre = status?.nombre || uNube?.nombre || uid || "Afiliado";
