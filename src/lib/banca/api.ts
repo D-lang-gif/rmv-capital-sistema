@@ -211,6 +211,29 @@ export async function sondearSalud(ms = 8000): Promise<Sonda> {
 export type CuentaApi = { id: number; numero: string; titular: string; saldo: Monto; moneda: string; activa: number; creada: string };
 export type TxApi = { id: number; folio: string; tipo: string; monto: Monto; concepto: string; estado: string; firma: string; fecha: string };
 
+/**
+ * Acepta un arreglo o un objeto envuelto (`{cuentas}`, `{transacciones}`, …).
+ * Descarta filas nulas o que no son objeto (la API a veces envuelve o manda huecos).
+ */
+export function listaDe<T extends object>(data: unknown, claves: string[] = []): T[] {
+  const filas = (v: unknown): T[] =>
+    Array.isArray(v) ? v.filter((x): x is T => x != null && typeof x === "object") : [];
+  if (Array.isArray(data)) return filas(data);
+  if (data && typeof data === "object") {
+    const rec = data as Record<string, unknown>;
+    for (const k of claves) {
+      if (Array.isArray(rec[k])) return filas(rec[k]);
+    }
+    const arrs = Object.values(rec).filter(Array.isArray);
+    if (arrs.length === 1) return filas(arrs[0]);
+  }
+  return [];
+}
+
+async function pedirLista<T extends object>(ruta: string, claves: string[], ms?: number): Promise<T[]> {
+  return listaDe<T>(await pedir<unknown>(ruta, {}, ms), claves);
+}
+
 async function pedir<T>(ruta: string, init: RequestInit = {}, ms = 5000, idempotencia?: string): Promise<T> {
   if (!apiActiva()) throw new Error("Conexión con el servidor desactivada (modo local)");
   const ctrl = new AbortController();
@@ -345,12 +368,15 @@ export const api = {
     return r;
   },
   salir: () => guardarToken(null),
-  cuentas: () => pedir<CuentaApi[]>("/api/cuentas"),
-  transacciones: (limite = 20) => pedir<TxApi[]>(`/api/transacciones?limite=${limite}`),
-  modulos: () => pedir<ModulosApi>("/api/modulos", {}, 3000),
+  cuentas: () => pedirLista<CuentaApi>("/api/cuentas", ["cuentas"]),
+  transacciones: (limite = 20) => pedirLista<TxApi>(`/api/transacciones?limite=${limite}`, ["transacciones", "txs"]),
+  async modulos() {
+    const d = await pedir<unknown>("/api/modulos", {}, 3000);
+    return d && typeof d === "object" && !Array.isArray(d) ? (d as ModulosApi) : {};
+  },
   banxico: () => pedir<BanxicoResumen>("/api/banxico/resumen", {}, 20000),
   pasarelaStats: () => pedir<PasarelaStats>("/api/pasarela/stats"),
-  pasarelaOperaciones: () => pedir<PasarelaOp[]>("/api/pasarela/operaciones"),
+  pasarelaOperaciones: () => pedirLista<PasarelaOp>("/api/pasarela/operaciones", ["operaciones"]),
   /** Transferencia interna (libro): ORDEN_PENDIENTE → APLICADA. Monto como texto "123.45". */
   transaccion: (d: { origen: string; destino: string; monto: string; concepto: string }, llave: string) =>
     pedir<{ status: string; folio: string; firma: string; monto: Monto; estado?: string }>(
@@ -361,14 +387,18 @@ export const api = {
     ),
   speiConfig: () => pedir<SpeiConfig>("/api/spei/config"),
   /** Solo lectura: por proveedor {configurado}. Nunca trae llaves. */
-  conexiones: () => pedir<Conexiones>("/api/conexiones"),
-  payouts: (limite = 50) => pedir<PayoutApi[]>(`/api/payout/listar?limite=${limite}`),
-  comprobantes: (limite = 50) => pedir<ComprobanteApi[]>(`/api/comprobante/listar?limite=${limite}`),
+  async conexiones() {
+    const d = await pedir<Conexiones>("/api/conexiones");
+    const prov = d && typeof d.proveedores === "object" && d.proveedores ? d.proveedores : {};
+    return { ...d, proveedores: prov };
+  },
+  payouts: (limite = 50) => pedirLista<PayoutApi>(`/api/payout/listar?limite=${limite}`, ["payouts", "ordenes"]),
+  comprobantes: (limite = 50) => pedirLista<ComprobanteApi>(`/api/comprobante/listar?limite=${limite}`, ["comprobantes"]),
   /** Consulta por clave de rastreo / folio interno. Misma ruta que `rmv cep <CLAVE>`. */
   verificarComprobante: (clave: string) =>
     pedir<ComprobanteVerificacion>(`/api/comprobante/verificar/${encodeURIComponent(clave)}`),
   voucher: (folio: string) => pedir<VoucherApi>(`/api/voucher/${encodeURIComponent(folio)}`),
-  speiOrdenes: () => pedir<SpeiOrden[]>("/api/spei/ordenes"),
+  speiOrdenes: () => pedirLista<SpeiOrden>("/api/spei/ordenes", ["ordenes"]),
   /** Crea una orden SPEI de salida (queda en ORDEN_PENDIENTE; no se paga sola). */
   speiOrden: (
     d: { clabe: string; monto: string; concepto: string; beneficiario: string; cuenta_origen?: string },

@@ -37,6 +37,7 @@ import { IdentityView } from "./identity";
 import { JournalView } from "./journal";
 import { LiveRail } from "./live-rail";
 import { ErrorPantalla } from "./error-pantalla";
+
 import { LoginScreen } from "./login-screen";
 import { LOGO_ESCUDO, MARCA } from "./marca";
 import { TestimonioView } from "./testimonio";
@@ -56,6 +57,10 @@ const NAV: Array<{ id: NexusView; label: string; icon: typeof LayoutDashboard }>
   { id: "apy", label: "APY Fast", icon: Zap },
   { id: "testimonio", label: "Testimonio", icon: ScrollText },
 ];
+
+function etiquetaVista(view: NexusView): string {
+  return NAV.find((n) => n.id === view)?.label || view;
+}
 
 export function NexusApp() {
   const authed = useNexusStore((s) => s.authed);
@@ -130,7 +135,7 @@ export function NexusApp() {
   }
   if (!authed) return <LoginScreen />;
   return (
-    <ErrorPantalla onSalir={() => useNexusStore.getState().logout()}>
+    <ErrorPantalla vista={rol === "usuario" ? "Afiliado" : "aplicación"} onSalir={() => useNexusStore.getState().logout()}>
       {rol === "usuario" ? <AfiliadoApp /> : <NexusShell />}
     </ErrorPantalla>
   );
@@ -235,7 +240,9 @@ function NexusShell() {
           </div>
 
           <main className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
-            <ViewBody view={view} />
+            <ErrorPantalla vista={etiquetaVista(view)} compacto onSalir={logout}>
+              <ViewBody view={view} />
+            </ErrorPantalla>
           </main>
         </div>
 
