@@ -18,7 +18,20 @@ import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/app";
 import { USUARIO_ADMIN, correoDe } from "@/lib/firebase/config";
 import { loginAfiliado } from "@/lib/banca/afiliado";
+import { guardarApiActiva, guardarToken } from "@/lib/banca/api";
 import { limpiarClave, verificarAcceso } from "./verificar";
+
+const NUBE_MS = 8000;
+
+function conTiempo<T>(p: Promise<T>, ms = NUBE_MS): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(Object.assign(new Error("timeout-nube"), { code: "auth/network-request-failed" })), ms);
+    p.then(
+      (v) => { clearTimeout(t); resolve(v); },
+      (e) => { clearTimeout(t); reject(e); },
+    );
+  });
+}
 
 export type ResultadoAcceso =
   | { ok: true; rol: "admin"; nube: boolean; aviso?: string }
@@ -56,11 +69,11 @@ export async function iniciarSesion(usuarioEscrito: string, claveEscrita: string
     try {
       let cred;
       try {
-        cred = await signInWithEmailAndPassword(auth, correo, clave);
+        cred = await conTiempo(signInWithEmailAndPassword(auth, correo, clave));
       } catch (e) {
         if (!NO_EXISTE.includes(codigo(e))) throw e;
         try {
-          cred = await createUserWithEmailAndPassword(auth, correo, clave);
+          cred = await conTiempo(createUserWithEmailAndPassword(auth, correo, clave));
         } catch (e2) {
           if (codigo(e2) === "auth/email-already-in-use") {
             return { ok: true, rol: "admin", nube: false, aviso: "La cuenta de nube del administrador tiene otra contraseña. Banca › Usuarios queda sin conexión." };
@@ -69,7 +82,7 @@ export async function iniciarSesion(usuarioEscrito: string, claveEscrita: string
         }
       }
       try {
-        await asegurarAdmin(cred.user);
+        await conTiempo(asegurarAdmin(cred.user));
       } catch (e) {
         if (codigo(e) === "rmv/admin-ajeno") {
           await signOut(auth);
@@ -98,11 +111,17 @@ export async function iniciarSesion(usuarioEscrito: string, claveEscrita: string
       origen: "api",
     };
   }
+  // Adminf (u otro rol soberano/admin de la API): abrir la Banca, no el menú de afiliado.
+  if (apiIntento.motivo === "admin" && apiIntento.token) {
+    guardarToken(apiIntento.token, false);
+    guardarApiActiva(true);
+    return { ok: true, rol: "admin", nube: false };
+  }
   if (apiIntento.motivo === "baja") return { ok: false, error: apiIntento.error };
 
   try {
-    const cred = await signInWithEmailAndPassword(auth, correo, clave);
-    const perfil = await getDoc(doc(db, "usuarios", cred.user.uid));
+    const cred = await conTiempo(signInWithEmailAndPassword(auth, correo, clave));
+    const perfil = await conTiempo(getDoc(doc(db, "usuarios", cred.user.uid)));
     if (!perfil.exists() || perfil.data().estado !== "activa" || perfil.data().rol !== "usuario") {
       await signOut(auth);
       return { ok: false, error: perfil.exists() && perfil.data().estado === "baja" ? "Este usuario fue dado de baja y no tiene acceso." : "Usuario o contraseña incorrectos." };

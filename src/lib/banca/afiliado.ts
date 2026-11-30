@@ -118,7 +118,7 @@ const ROLES_ADMIN = new Set(["soberano", "admin"]);
 
 export type LoginAfiliado =
   | { ok: true; usuario: string; rol: string; debe_cambiar_clave: boolean }
-  | { ok: false; motivo: "credenciales" | "admin" | "red" | "baja"; error: string };
+  | { ok: false; motivo: "credenciales" | "admin" | "red" | "baja"; error: string; token?: string; usuario?: string };
 
 /** Intenta entrar como afiliado. No toca el token de administrador. */
 export async function loginAfiliado(usuarioEscrito: string, clave: string): Promise<LoginAfiliado> {
@@ -138,7 +138,8 @@ export async function loginAfiliado(usuarioEscrito: string, clave: string): Prom
       false,
     );
     if (ROLES_ADMIN.has((r.rol || "").toLowerCase())) {
-      return { ok: false, motivo: "admin", error: "Esta cuenta de API no entra al menú de afiliado." };
+      // Credenciales de administrador de la API: el portal las usa para abrir Banca Soberana.
+      return { ok: false, motivo: "admin", error: "Esta cuenta es de administrador.", token: r.token, usuario: r.usuario };
     }
     if (!ROLES_AFILIADO.has((r.rol || "").toLowerCase())) {
       return { ok: false, motivo: "credenciales", error: "Usuario o contraseña incorrectos." };
