@@ -24,6 +24,7 @@ export type BancaTab =
   | "recargas"
   | "token"
   | "certificados"
+  | "comprobantes"
   | "servidor"
   | "usuarios"
   | "pasarela";

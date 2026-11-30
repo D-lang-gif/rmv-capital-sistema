@@ -295,6 +295,42 @@ export type ComprobanteApi = {
   concepto: string;
   creado: string | null;
   titulo: string;
+  tipo?: string;
+};
+/** Consulta de un comprobante interno RMV (no es un CEP oficial de Banxico). */
+export type ComprobanteVerificacion = {
+  ok: boolean;
+  folio: string;
+  formato?: string;
+  emisor?: string;
+  firma_emisor_valida?: boolean;
+  banco_destino_segun_clabe?: string;
+  monto?: Monto;
+  error?: string;
+};
+export type VoucherApi = {
+  folio: string;
+  timestamp_utc: string | null;
+  sha256_xml_almacenado: string | null;
+  sha256_xml_recalculado: string | null;
+  integridad_ok: boolean;
+  voucher_xml_descifrado: string | null;
+  firma_digital: string | null;
+};
+export type ModulosApi = {
+  banxico?: boolean;
+  banxico_token?: boolean;
+  pasarela?: boolean;
+  oxxo?: boolean;
+  recargas?: boolean;
+  spei_salida?: boolean;
+  conexiones?: boolean;
+  tdc_lab?: boolean;
+  token_cvv?: boolean;
+  auditoria_casa?: boolean;
+  cfdi_validar?: boolean;
+  afiliados?: boolean;
+  [k: string]: boolean | undefined;
 };
 export type SpeiConfig = { modo: string; auto_execute: boolean; proveedor_url_configurada: boolean; flujo: string };
 
@@ -311,8 +347,7 @@ export const api = {
   salir: () => guardarToken(null),
   cuentas: () => pedir<CuentaApi[]>("/api/cuentas"),
   transacciones: (limite = 20) => pedir<TxApi[]>(`/api/transacciones?limite=${limite}`),
-  modulos: () =>
-    pedir<{ banxico: boolean; banxico_token: boolean; pasarela: boolean }>("/api/modulos", {}, 3000),
+  modulos: () => pedir<ModulosApi>("/api/modulos", {}, 3000),
   banxico: () => pedir<BanxicoResumen>("/api/banxico/resumen", {}, 20000),
   pasarelaStats: () => pedir<PasarelaStats>("/api/pasarela/stats"),
   pasarelaOperaciones: () => pedir<PasarelaOp[]>("/api/pasarela/operaciones"),
@@ -329,6 +364,10 @@ export const api = {
   conexiones: () => pedir<Conexiones>("/api/conexiones"),
   payouts: (limite = 50) => pedir<PayoutApi[]>(`/api/payout/listar?limite=${limite}`),
   comprobantes: (limite = 50) => pedir<ComprobanteApi[]>(`/api/comprobante/listar?limite=${limite}`),
+  /** Consulta por clave de rastreo / folio interno. Misma ruta que `rmv cep <CLAVE>`. */
+  verificarComprobante: (clave: string) =>
+    pedir<ComprobanteVerificacion>(`/api/comprobante/verificar/${encodeURIComponent(clave)}`),
+  voucher: (folio: string) => pedir<VoucherApi>(`/api/voucher/${encodeURIComponent(folio)}`),
   speiOrdenes: () => pedir<SpeiOrden[]>("/api/spei/ordenes"),
   /** Crea una orden SPEI de salida (queda en ORDEN_PENDIENTE; no se paga sola). */
   speiOrden: (
