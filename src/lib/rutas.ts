@@ -3,6 +3,7 @@
  * funcione al recargar la página, también en un sitio estático (GitHub Pages).
  *   #/escritorio  #/mesa  #/libro  #/anotaciones  #/explorador  #/observatorio  #/identidad
  *   #/banca/dashboard  #/banca/spei  … #/banca/servidor   #/apy  #/testimonio
+ *   #/afiliado/status  #/afiliado/operaciones  #/afiliado/envios  #/afiliado/pagos  #/afiliado/token
  */
 import { useEffect } from "react";
 import type { NexusView } from "@/lib/nexus/types";
@@ -33,6 +34,20 @@ const PESTANAS: BancaTab[] = [
   "pasarela",
   "servidor",
 ];
+
+export const PESTANAS_AFILIADO = ["status", "operaciones", "envios", "pagos", "token"] as const;
+export type AfiliadoTab = (typeof PESTANAS_AFILIADO)[number];
+
+export function leerHashAfiliado(hash: string): AfiliadoTab | null {
+  const partes = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  if (partes[0] !== "afiliado") return null;
+  const tab = PESTANAS_AFILIADO.find((t) => t === partes[1]);
+  return tab ?? "status";
+}
+
+export function hashAfiliado(tab: AfiliadoTab): string {
+  return `#/afiliado/${tab}`;
+}
 
 export function leerHash(hash: string): { view: NexusView; tab?: BancaTab } | null {
   const partes = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
