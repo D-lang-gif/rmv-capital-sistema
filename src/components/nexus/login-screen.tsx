@@ -43,7 +43,7 @@ export function LoginScreen() {
         if (r.rol === "admin") {
           entrar("admin");
           if (r.aviso) void popupAviso("Nube sin conexión", r.aviso, "info");
-        } else entrar("usuario", r.uid);
+        } else entrar("usuario", r.uid, r.origen === "api" ? "api" : "nube");
       } else {
         await new Promise((res) => setTimeout(res, 350));
         setError(r.error);

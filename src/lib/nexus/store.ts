@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { cerrarSesionNube } from "@/lib/acceso/sesion";
+import { guardarTokenAfiliado } from "@/lib/banca/afiliado";
 import { useUsuariosStore } from "@/lib/banca/usuarios";
 import { SEED_WALLETS, SEED_WHALES } from "./config";
 import type { LedgerEntry, NexusView, WatchedWallet, WhaleEntry } from "./types";
@@ -16,8 +17,8 @@ type NexusState = {
   wallets: WatchedWallet[];
   journal: LedgerEntry[];
   whales: WhaleEntry[];
-  /** Se llama solo después de verificar el acceso (PBKDF2 local / Firebase Auth) en login-screen. */
-  entrar: (rol?: Rol, usuarioId?: string | null) => void;
+  /** Se llama solo después de verificar el acceso (PBKDF2 local / Firebase Auth / API afiliado) en login-screen. */
+  entrar: (rol?: Rol, usuarioId?: string | null, origen?: "nube" | "api") => void;
   logout: () => void;
   setView: (view: NexusView) => void;
   addWallet: (wallet: Omit<WatchedWallet, "id" | "created">) => { ok: true } | { ok: false; error: string };
@@ -43,15 +44,17 @@ export const useNexusStore = create<NexusState>()(
       wallets: SEED_WALLETS,
       journal: [],
       whales: SEED_WHALES,
-      entrar: (rol = "admin", usuarioId = null) => {
+      entrar: (rol = "admin", usuarioId = null, origen = "nube") => {
         try {
-          sessionStorage.setItem(SESSION_KEY, rol === "admin" ? "1" : `u:${usuarioId}`);
+          const marca = rol === "admin" ? "1" : origen === "api" ? `a:${usuarioId}` : `u:${usuarioId}`;
+          sessionStorage.setItem(SESSION_KEY, marca);
         } catch {
           /* sin almacenamiento */
         }
-        // Tras entrar, la vista inicial es siempre el Escritorio (aunque la dirección tenga otra sección).
+        // Tras entrar, la vista inicial es el Escritorio (admin) o el menú del afiliado.
         try {
-          if (rol === "admin") window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#/escritorio`);
+          const hash = rol === "admin" ? "#/escritorio" : "#/afiliado/status";
+          window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${hash}`);
         } catch {
           /* sin historial */
         }
@@ -60,6 +63,7 @@ export const useNexusStore = create<NexusState>()(
       logout: () => {
         useUsuariosStore.getState().detener();
         void cerrarSesionNube();
+        guardarTokenAfiliado(null);
         try {
           sessionStorage.removeItem(SESSION_KEY);
         } catch {

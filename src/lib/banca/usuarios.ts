@@ -22,6 +22,7 @@ import {
   type Unsubscribe,
 } from "firebase/firestore";
 import { limpiarClave } from "@/lib/acceso/verificar";
+import { api, apiActiva, tokenApi } from "@/lib/banca/api";
 import { auth, conAppSecundaria, db } from "@/lib/firebase/app";
 import { correoDe } from "@/lib/firebase/config";
 import { nuevoFolio } from "./store";
@@ -275,6 +276,15 @@ export const useUsuariosStore = create<UsuariosState>()((set, get) => ({
       bajaEn: null,
     };
     await setDoc(doc(db, "usuarios", uid), datos);
+    // Si el servidor está conectado, el mismo usuario queda afiliado en la API (Envíos, Pagos, Token).
+    if (apiActiva() && tokenApi()) {
+      try {
+        await api.crearAfiliado({ usuario, password: claveTemporal, nombre: u.nombre, saldo_inicial: "0.00" });
+      } catch (e) {
+        const err = e instanceof Error ? e.message : "error";
+        throw Object.assign(new Error(`Registrado en la nube, pero no en el servidor: ${err}`), { code: "rmv/api-afiliado", firebaseUid: uid });
+      }
+    }
     return aUsuario(uid, datos);
   },
 

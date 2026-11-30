@@ -17,11 +17,12 @@ import {
 import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/app";
 import { USUARIO_ADMIN, correoDe } from "@/lib/firebase/config";
+import { loginAfiliado } from "@/lib/banca/afiliado";
 import { limpiarClave, verificarAcceso } from "./verificar";
 
 export type ResultadoAcceso =
   | { ok: true; rol: "admin"; nube: boolean; aviso?: string }
-  | { ok: true; rol: "usuario"; uid: string; debeCambiarClave: boolean }
+  | { ok: true; rol: "usuario"; uid: string; debeCambiarClave: boolean; origen?: "nube" | "api" }
   | { ok: false; error: string };
 
 const codigo = (e: unknown) => (e as { code?: string })?.code ?? "";
@@ -86,6 +87,19 @@ export async function iniciarSesion(usuarioEscrito: string, claveEscrita: string
     }
   }
 
+  // 1) Afiliado en la API MAESTRA (JWT propio; no usa el token de administrador).
+  const apiIntento = await loginAfiliado(usuario, clave);
+  if (apiIntento.ok) {
+    return {
+      ok: true,
+      rol: "usuario",
+      uid: apiIntento.usuario,
+      debeCambiarClave: apiIntento.debe_cambiar_clave,
+      origen: "api",
+    };
+  }
+  if (apiIntento.motivo === "baja") return { ok: false, error: apiIntento.error };
+
   try {
     const cred = await signInWithEmailAndPassword(auth, correo, clave);
     const perfil = await getDoc(doc(db, "usuarios", cred.user.uid));
@@ -93,7 +107,7 @@ export async function iniciarSesion(usuarioEscrito: string, claveEscrita: string
       await signOut(auth);
       return { ok: false, error: perfil.exists() && perfil.data().estado === "baja" ? "Este usuario fue dado de baja y no tiene acceso." : "Usuario o contraseña incorrectos." };
     }
-    return { ok: true, rol: "usuario", uid: cred.user.uid, debeCambiarClave: perfil.data().debeCambiarClave === true };
+    return { ok: true, rol: "usuario", uid: cred.user.uid, debeCambiarClave: perfil.data().debeCambiarClave === true, origen: "nube" };
   } catch (e) {
     await signOut(auth).catch(() => {});
     const c = codigo(e);

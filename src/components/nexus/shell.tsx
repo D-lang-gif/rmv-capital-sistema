@@ -22,7 +22,8 @@ import { useNetwork } from "@/lib/nexus/queries";
 import { SESSION_KEY, useNexusStore } from "@/lib/nexus/store";
 import { CREDENCIAL } from "@/lib/acceso/credencial";
 import { BancaView } from "@/components/banca/banca";
-import { MiCuentaApp } from "@/components/banca/mi-cuenta";
+import { AfiliadoApp } from "@/components/banca/afiliado";
+import { afiliadoApi, tokenAfiliado, guardarTokenAfiliado } from "@/lib/banca/afiliado";
 import { useUsuariosStore } from "@/lib/banca/usuarios";
 import { auth, db } from "@/lib/firebase/app";
 import { signOut } from "firebase/auth";
@@ -69,7 +70,26 @@ export function NexusApp() {
         const ses = sessionStorage.getItem(SESSION_KEY);
         if (!useNexusStore.getState().authed) {
           if (ses === "1") useNexusStore.setState({ authed: true, rol: "admin", usuarioId: null });
-          else if (ses?.startsWith("u:")) {
+          else if (ses?.startsWith("a:")) {
+            const usuario = ses.slice(2);
+            const tok = tokenAfiliado();
+            if (tok && usuario) {
+              try {
+                const st = await afiliadoApi.status();
+                if (st.estado === "activa") {
+                  useNexusStore.setState({ authed: true, rol: "usuario", usuarioId: st.usuario || usuario });
+                } else {
+                  guardarTokenAfiliado(null);
+                  sessionStorage.removeItem(SESSION_KEY);
+                }
+              } catch {
+                guardarTokenAfiliado(null);
+                sessionStorage.removeItem(SESSION_KEY);
+              }
+            } else {
+              sessionStorage.removeItem(SESSION_KEY);
+            }
+          } else if (ses?.startsWith("u:")) {
             const uid = ses.slice(2);
             // Solo si la sesión de nube es la misma y el usuario sigue activo (no dado de baja).
             const perfil = auth.currentUser?.uid === uid ? await getDoc(doc(db, "usuarios", uid)).catch(() => null) : null;
@@ -98,7 +118,7 @@ export function NexusApp() {
   }, [authed, rol, usuarioId]);
   if (!ready) return <div className="min-h-dvh" />;
   if (!authed) return <LoginScreen />;
-  if (rol === "usuario") return <MiCuentaApp />;
+  if (rol === "usuario") return <AfiliadoApp />;
   return <NexusShell />;
 }
 
