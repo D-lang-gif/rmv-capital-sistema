@@ -8,11 +8,18 @@ const fecha = new Intl.DateTimeFormat("es-MX", {
   minute: "2-digit",
 });
 
-export const fmtMXN = (n: number) => mxn.format(n);
-export const fmtCripto = (n: number) => cripto.format(n);
-export const fmtFecha = (iso: string) => {
+export const fmtMXN = (n: number) => {
+  const x = Number(n);
+  return Number.isFinite(x) ? mxn.format(x) : "—";
+};
+export const fmtCripto = (n: number) => {
+  const x = Number(n);
+  return Number.isFinite(x) ? cripto.format(x) : "—";
+};
+export const fmtFecha = (iso: string | null | undefined) => {
+  if (iso == null || iso === "") return "—";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : fecha.format(d);
+  return Number.isNaN(d.getTime()) ? String(iso) : fecha.format(d);
 };
 export const enmascarar = (ultimos4: string) => `•••• ${ultimos4}`;
 
@@ -34,8 +41,9 @@ const BANCOS: Record<string, string> = {
   "722": "Mercado Pago",
 };
 
-export function bancoDeClabe(clabe: string): string | null {
-  return clabe.length >= 3 ? (BANCOS[clabe.slice(0, 3)] ?? null) : null;
+export function bancoDeClabe(clabe: string | null | undefined): string | null {
+  const c = String(clabe ?? "").replace(/\D/g, "");
+  return c.length >= 3 ? (BANCOS[c.slice(0, 3)] ?? null) : null;
 }
 
 /** Valida una CLABE de 18 dígitos con su dígito verificador (pesos 3-7-1). */
