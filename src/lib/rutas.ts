@@ -30,6 +30,7 @@ const PESTANAS: BancaTab[] = [
   "recargas",
   "token",
   "certificados",
+  "comprobantes",
   "usuarios",
   "pasarela",
   "servidor",
