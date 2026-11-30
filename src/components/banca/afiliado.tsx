@@ -400,6 +400,16 @@ function OperacionesVista({ conApi }: { conApi: boolean }) {
   );
 }
 
+/** Muestra solo lo que devolvió la API, sin texto nuestro. */
+function avisoDelSistema(r: { status?: string; estado?: string; mensaje?: string; folio?: string }) {
+  const valor = (x: unknown) => (x == null ? "" : String(x).trim());
+  const tieneStatus = valor(r.status) !== "";
+  const partes = (tieneStatus ? [r.status, r.estado, r.mensaje, r.folio] : [r.mensaje, r.folio])
+    .map(valor)
+    .filter((x, i, a) => x !== "" && a.indexOf(x) === i);
+  return { titulo: partes[0] || "", texto: partes.slice(1).join("\n") };
+}
+
 function AvisoDinero() {
   return (
     <p className="rounded-lg border border-[rgba(0,212,170,0.3)] bg-[rgba(0,212,170,0.08)] px-3 py-2 text-sm text-fg">
@@ -452,7 +462,8 @@ function EnviosVista({
         { clabe: cl, monto: m, concepto: concepto.trim() || "Envío SPEI", beneficiario: beneficiario.trim(), cuenta_origen: origen || undefined },
         nuevaLlaveIdempotencia(),
       );
-      popupAviso("Envío registrado", r.folio ? `${MENSAJE_ORDEN} · ${r.folio}` : MENSAJE_ORDEN, "info");
+      const aviso = avisoDelSistema(r);
+      popupAviso(aviso.titulo, aviso.texto, "info");
       setClabe("");
       setMonto("");
       setConcepto("");
@@ -460,7 +471,7 @@ function EnviosVista({
       await cargar();
       onHecho();
     } catch (err) {
-      popupAviso("No se pudo registrar el envío", mensajeError(err), "error");
+      popupAviso(err instanceof Error ? err.message : String(err), "", "error");
     } finally {
       setBusy(false);
     }
@@ -556,14 +567,15 @@ function PagosVista({
         { destino: destino.trim(), monto: m, concepto: concepto.trim() || "Pago", cuenta_origen: origen || undefined },
         nuevaLlaveIdempotencia(),
       );
-      popupAviso("Pago registrado", r.folio ? `${MENSAJE_ORDEN} · ${r.folio}` : MENSAJE_ORDEN, "info");
+      const aviso = avisoDelSistema(r);
+      popupAviso(aviso.titulo, aviso.texto, "info");
       setDestino("");
       setMonto("");
       setConcepto("");
       await cargar();
       onHecho();
     } catch (err) {
-      popupAviso("No se pudo registrar el pago", mensajeError(err), "error");
+      popupAviso(err instanceof Error ? err.message : String(err), "", "error");
     } finally {
       setBusy(false);
     }
