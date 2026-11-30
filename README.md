@@ -7,7 +7,7 @@
 Sistema web de **Raúl Muñoz Villa** que junta en un solo lugar, con un solo inicio de sesión:
 
 1. **Tesorería Bitcoin**: Mesa (precio BTC, altura de bloque, comisiones y gráfica de 30 días en vivo), Libro, Anotaciones, Explorador, Observatorio e Identidad.
-2. **Banca** (Banca Soberana v4.0): Dashboard, SPEI, Tarjetas, Pagos, Recargas, Token, Certificados y Servidor.
+2. **Banca** (Banca Soberana v4.0): Dashboard, SPEI, Tarjetas, Pagos, Recargas, Token, Certificados, Usuarios, Pasarela y Servidor. Los afiliados tienen su propio menú (`#/afiliado`) con Status, Operaciones, Envíos, Pagos y Token digital.
 3. **APY Fast**: calculadora de interés compuesto (10,000 a 365 días → 20.28 % · $12,028.01 · $2,028.01).
 
 ## Acceso
@@ -16,6 +16,28 @@ Sistema web de **Raúl Muñoz Villa** que junta en un solo lugar, con un solo in
   PBKDF2-SHA256 (310,000 iteraciones) y la comprueba en el navegador. Raúl la tiene por separado.
 - Es una protección de nivel demostración: el sitio es estático y público, y los datos que muestra
   van dentro del código publicado.
+
+## Usuarios afiliados
+
+El administrador (`soberano`) sigue viendo toda la Banca. Un **usuario afiliado** entra con su propio
+usuario y contraseña (los da de alta el administrador) y solo ve **su** menú:
+
+| Sección | Qué ve |
+|---|---|
+| `#/afiliado/status` | Estado de su afiliación (activa o baja) y el **saldo del libro** (registro interno, no es un saldo bancario en tránsito). |
+| `#/afiliado/operaciones` | Su historial (libro y órdenes que él registró). |
+| `#/afiliado/envios` | Órdenes SPEI salientes suyas. Quedan en «Orden pendiente». La pantalla dice: *Orden registrada; el dinero se mueve en su banco*. La API no envía el dinero sola (`SPEI_AUTO_EXECUTE=0`). |
+| `#/afiliado/pagos` | Pagos que registra, con el mismo aviso. |
+| `#/afiliado/token` | Su **Token digital RMV Capital** (clave dinámica TOTP de 6 dígitos, distinta de la de cualquier otro afiliado). El secreto se muestra una sola vez al activarlo. |
+
+Cómo lo da de alta el administrador:
+
+1. Entra como `soberano`.
+2. Conecta el servidor en Banca → Servidor (token de administrador).
+3. En Banca → Usuarios → **Afiliados del servidor** registra nombre, usuario, contraseña temporal y, si quiere, un saldo inicial del libro.
+4. Si también usa el registro de la nube y el servidor está conectado, el mismo formulario de Registro intenta dejarlo afiliado en la API.
+
+El afiliado entra en la misma pantalla de inicio del portal, con ese usuario y contraseña. No ve el Escritorio ni las pestañas de administración (Usuarios, Servidor, pasarela, etc.).
 
 ## Qué incluye este repositorio
 
