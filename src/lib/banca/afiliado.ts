@@ -9,7 +9,7 @@ import type { Monto } from "@/lib/banca/api";
 
 const CLAVE_AFILIADO = "rmv-afiliado-token";
 
-export const MENSAJE_ORDEN = "Orden registrada; el dinero se mueve en su banco";
+export const MENSAJE_ORDEN = "Orden registrada";
 
 export function tokenAfiliado(): string | null {
   try {
