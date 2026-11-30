@@ -3,9 +3,10 @@
  * comprobantes internos, todo leído de la API MAESTRA real (por el relé fijo o la dirección guardada).
  * Se actualiza cada 30 s mientras la pestaña está visible. Sin datos inventados: si algo no responde, se dice.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   CheckCircle2,
+  FileSearch,
   FileText,
   Landmark,
   LineChart,
@@ -29,8 +30,10 @@ import {
   urlApi,
   type BanxicoResumen,
   type ComprobanteApi,
+  type ComprobanteVerificacion,
   type Conexiones,
   type CuentaApi,
+  type ModulosApi,
   type PayoutApi,
   type Sonda,
   type TxApi,
@@ -73,6 +76,7 @@ export function EscritorioView() {
   const [payouts, setPayouts] = useState<Parte<PayoutApi[]>>(vacio);
   const [comps, setComps] = useState<Parte<ComprobanteApi[]>>(vacio);
   const [banxico, setBanxico] = useState<Parte<BanxicoResumen>>(vacio);
+  const [mods, setMods] = useState<Parte<ModulosApi>>(vacio);
   const [cargando, setCargando] = useState(false);
   const [ultima, setUltima] = useState<Date | null>(null);
   const [pulso, setPulso] = useState(0);
@@ -85,6 +89,13 @@ export function EscritorioView() {
     try {
       const s = await sondearSalud();
       setSonda(s);
+      if (s.estado === "en_linea") {
+        try {
+          setMods({ datos: await api.modulos(), error: null });
+        } catch (e) {
+          setMods({ datos: null, error: mensaje(e) });
+        }
+      }
       if (s.estado !== "en_linea" || !tokenApi()) return;
       const [c, t, cx, p, cp, bx] = await Promise.allSettled([
         api.cuentas(),
@@ -156,6 +167,7 @@ export function EscritorioView() {
       </div>
 
       <ConexionesCard sonda={sonda} conex={conex} sesion={sesion} />
+      {enLinea ? <ServiciosCard mods={mods} /> : null}
 
       {enLinea && !sesion ? (
         <LoginApi
@@ -568,13 +580,115 @@ function Payouts({ payouts }: { payouts: Parte<PayoutApi[]> }) {
 }
 
 /* ───────────── Comprobantes internos ───────────── */
-function Comprobantes({ comps }: { comps: Parte<ComprobanteApi[]> }) {
-  const lista = comps.datos ?? [];
+const ETIQUETA_MODULO: Record<string, string> = {
+  banxico: "Banxico (SIE)",
+  pasarela: "Pasarela y conciliación",
+  oxxo: "OXXO",
+  recargas: "Recargas",
+  spei_salida: "SPEI (registro)",
+  conexiones: "Conexiones",
+  tdc_lab: "Tarjetas",
+  token_cvv: "Token digital",
+  auditoria_casa: "Auditoría",
+  cfdi_validar: "CFDI",
+  afiliados: "Afiliados",
+  comprobantes: "Comprobantes internos RMV",
+};
+
+function ServiciosCard({ mods }: { mods: Parte<ModulosApi> }) {
+  const ir = () => {
+    useBancaStore.getState().setTab("comprobantes");
+    useNexusStore.getState().setView("banca");
+  };
+  const activos = Object.entries(mods.datos ?? {})
+    .filter(([, v]) => v)
+    .map(([k]) => ETIQUETA_MODULO[k] || k)
+    .filter((n) => n !== "banxico_token");
+  // El servicio de comprobantes existe en la API aunque /api/modulos aún no lo enumere.
+  if (!activos.some((n) => /comprobante/i.test(n))) activos.push("Comprobantes internos RMV");
   return (
     <Card>
-      <Titulo icon={<FileText />} sub="Emitidos por la API con base en su libro interno (no son CEP de Banxico)">
-        Comprobantes internos
-      </Titulo>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <Titulo icon={<Plug />} sub="Módulos que responde tu API en este momento">
+          Servicios de tu servidor
+        </Titulo>
+        <button type="button" onClick={ir} className="text-xs text-accent underline-offset-4 hover:underline">
+          Consultar comprobantes RMV
+        </button>
+      </div>
+      <Aviso error={mods.error} />
+      {activos.length ? (
+        <ul className="flex flex-wrap gap-1.5">
+          {activos.map((n) => (
+            <li key={n} className="rounded-full border border-border bg-white/[0.04] px-2.5 py-1 text-xs text-fg">
+              {n}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-fg-muted">Aún no se pudieron leer los módulos.</p>
+      )}
+    </Card>
+  );
+}
+
+function Comprobantes({ comps }: { comps: Parte<ComprobanteApi[]> }) {
+  const lista = comps.datos ?? [];
+  const [clave, setClave] = useState("");
+  const [verif, setVerif] = useState<ComprobanteVerificacion | null>(null);
+  const [busy, setBusy] = useState(false);
+  const ir = () => {
+    useBancaStore.getState().setTab("comprobantes");
+    useNexusStore.getState().setView("banca");
+  };
+  async function consultar(e: FormEvent) {
+    e.preventDefault();
+    const k = clave.trim();
+    if (!k) return;
+    setBusy(true);
+    setVerif(null);
+    try {
+      setVerif(await api.verificarComprobante(k));
+    } catch (err) {
+      void popupAviso("No se pudo consultar", err instanceof Error ? err.message : String(err), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <Titulo icon={<FileText />} sub="Emitidos por la API con base en su libro interno (no son CEP de Banxico)">
+          Comprobantes internos RMV
+        </Titulo>
+        <button type="button" onClick={ir} className="text-xs text-accent underline-offset-4 hover:underline">
+          Abrir sección completa
+        </button>
+      </div>
+      <form onSubmit={(e) => void consultar(e)} className="mb-3 flex flex-wrap items-end gap-2">
+        <div className="min-w-[12rem] flex-1">
+          <label htmlFor="esc-cmp-clave" className="text-[10px] tracking-wide text-fg-subtle uppercase">
+            Consultar por clave (rmv cep)
+          </label>
+          <input
+            id="esc-cmp-clave"
+            className={cn(inputCls, "font-mono")}
+            value={clave}
+            onChange={(e) => setClave(e.target.value)}
+            spellCheck={false}
+          />
+        </div>
+        <button type="submit" disabled={busy || !clave.trim()} className="flex h-11 items-center gap-1.5 rounded-lg border border-border px-3 text-sm hover:text-fg disabled:opacity-60">
+          <FileSearch className="size-3.5" /> {busy ? "Consultando…" : "Consultar"}
+        </button>
+      </form>
+      {verif ? (
+        <p className="mb-3 text-sm" data-testid="escritorio-comprobante">
+          Folio <span className="font-mono">{verif.folio}</span> · comprobante interno RMV · firma{" "}
+          {verif.firma_emisor_valida ? "válida" : "no válida"} · {verif.banco_destino_segun_clabe || "—"} ·{" "}
+          {verif.monto != null ? fmtMXN(aNumero(verif.monto)) : "—"}
+        </p>
+      ) : null}
       <Aviso error={comps.error} />
       <ul className="flex flex-col divide-y divide-border">
         {lista.map((c) => (
@@ -582,13 +696,13 @@ function Comprobantes({ comps }: { comps: Parte<ComprobanteApi[]> }) {
             <div className="min-w-0">
               <p className="font-mono text-xs text-accent">{c.folio}</p>
               <p className="truncate text-xs text-fg-subtle">
-                {c.titulo} · {c.fecha} {c.hora} · {c.banco_destino} {c.clabe_destino} · {c.concepto}
+                {c.titulo || "Comprobante interno RMV"} · {c.fecha} {c.hora} · {c.banco_destino} {c.clabe_destino} · {c.concepto}
               </p>
             </div>
             <p className="shrink-0 font-semibold tabular">{fmtMXN(aNumero(c.monto))}</p>
           </li>
         ))}
-        {!comps.error && lista.length === 0 ? <li className="py-3 text-sm text-fg-muted">Sin comprobantes.</li> : null}
+        {!comps.error && lista.length === 0 ? <li className="py-3 text-sm text-fg-muted">Sin comprobantes internos.</li> : null}
       </ul>
     </Card>
   );

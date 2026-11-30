@@ -1,5 +1,6 @@
 import {
   Award,
+  FileText,
   CreditCard,
   KeyRound,
   LayoutDashboard,
@@ -20,6 +21,7 @@ import { Certificados, Token } from "./extras";
 import { Servidor } from "./servidor";
 import { Usuarios } from "./usuarios";
 import { PasarelaConciliacion } from "./pasarela";
+import { ComprobantesRmv } from "./comprobantes-rmv";
 
 const TABS: Array<{ id: BancaTab; label: string; icon: typeof Send }> = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -29,6 +31,7 @@ const TABS: Array<{ id: BancaTab; label: string; icon: typeof Send }> = [
   { id: "recargas", label: "Recargas", icon: Smartphone },
   { id: "token", label: "Token", icon: KeyRound },
   { id: "certificados", label: "Certificados", icon: Award },
+  { id: "comprobantes", label: "Comprobantes RMV", icon: FileText },
   { id: "usuarios", label: "Usuarios", icon: Users },
   { id: "pasarela", label: "Pasarela y conciliación", icon: Vault },
   { id: "servidor", label: "Servidor", icon: Server },
@@ -89,6 +92,7 @@ export function BancaView() {
         {tab === "recargas" && <Recargas />}
         {tab === "token" && <Token />}
         {tab === "certificados" && <Certificados />}
+        {tab === "comprobantes" && <ComprobantesRmv />}
         {tab === "usuarios" && esAdmin && <Usuarios />}
         {tab === "pasarela" && esAdmin && <PasarelaConciliacion />}
         {tab === "servidor" && <Servidor />}
