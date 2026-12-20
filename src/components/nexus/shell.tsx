@@ -79,7 +79,8 @@ export function NexusApp() {
         ]);
         const ses = sessionStorage.getItem(SESSION_KEY);
         if (!useNexusStore.getState().authed) {
-          if (ses === "1") useNexusStore.setState({ authed: true, rol: "admin", usuarioId: null });
+          // La marca local "1" no es una credencial: exige volver a verificar usuario y contraseña.
+          if (ses === "1") sessionStorage.removeItem(SESSION_KEY);
           else if (ses?.startsWith("a:")) {
             const usuario = ses.slice(2);
             const tok = tokenAfiliado();
