@@ -6,7 +6,7 @@
  */
 export const CREDENCIAL = {
   usuario: "soberano",
-  sal: "dKHjeul0z4JVaJ+B1jTNpg==",
+  sal: "u7S+MrJ/OsJpSTA45yyW7A==",
   iteraciones: 310000,
-  hash: "07e59bfc4182ec4115a7f590db1204883222170dad662f41e6a6ae9193f3a6b0",
+  hash: "d2dc6f85e05195fa95d06d97f776927e0a3001eafe967eff9f163cb044a0f65d",
 };
