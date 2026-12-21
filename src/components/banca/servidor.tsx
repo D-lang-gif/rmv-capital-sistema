@@ -443,7 +443,7 @@ function TransferenciaApi({ cuentas, onHecha }: { cuentas: CuentaApi[]; onHecha:
   const sel = cn(inputCls, "bg-[#111a30] font-mono");
   return (
     <Card>
-      <Titulo icon={<Send />} sub="Entre cuentas del libro interno (queda «Aplicada»)">
+      <Titulo icon={<Send />} sub="Entre cuentas (queda «Aplicada»)">
         Transferir
       </Titulo>
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>

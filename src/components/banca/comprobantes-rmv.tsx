@@ -105,7 +105,7 @@ export function ComprobantesRmv() {
         </Titulo>
         <p className="text-sm text-fg-muted">
           Consulta por clave de rastreo (igual que el comando <span className="font-mono">rmv cep</span>) y el voucher
-          firmado del libro interno. SPEI solo se registra y se concilia: aquí no se mueve dinero.
+          firmado. SPEI solo se registra y se concilia: aquí no se mueve dinero.
         </p>
       </Card>
 
@@ -195,7 +195,7 @@ export function ComprobantesRmv() {
 
       <Card>
         <Titulo icon={<FileText />} sub="Listado de /api/comprobante/listar (CLABE enmascarada)">
-          Emitidos en el libro interno
+          Emitidos
         </Titulo>
         {errorLista ? <p className="text-sm text-danger">{errorLista}</p> : null}
         <ul className="flex flex-col divide-y divide-border">

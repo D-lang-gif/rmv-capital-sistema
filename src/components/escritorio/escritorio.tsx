@@ -491,7 +491,7 @@ function Saldos({ cuentas }: { cuentas: Parte<CuentaApi[]> }) {
   }, [lista]);
   return (
     <Card>
-      <Titulo icon={<Wallet />} sub={`${lista.length} cuentas en el libro interno de la API`}>
+      <Titulo icon={<Wallet />} sub={`${lista.length} cuentas de la API`}>
         Cuentas y saldos
       </Titulo>
       <Aviso error={cuentas.error} />
@@ -700,7 +700,7 @@ function Comprobantes({ comps }: { comps: Parte<ComprobanteApi[]> }) {
   return (
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <Titulo icon={<FileText />} sub="Emitidos por la API con base en su libro interno (no son CEP de Banxico)">
+        <Titulo icon={<FileText />} sub="Emitidos por la API (no son CEP de Banxico)">
           Comprobantes internos RMV
         </Titulo>
         <button type="button" onClick={ir} className="text-xs text-accent underline-offset-4 hover:underline">
