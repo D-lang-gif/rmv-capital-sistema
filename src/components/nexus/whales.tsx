@@ -50,8 +50,7 @@ export function WhalesView() {
   return (
     <div className="flex flex-col gap-5">
       <Panel
-        title="Observatorio de ballenas"
-        hint="Direcciones públicas. Observar no es custodiar."
+        title=""
       >
         {addrs.isLoading && !addrs.data ? (
           <Skeleton className="h-32 w-full" />

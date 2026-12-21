@@ -47,15 +47,6 @@ export function JournalView() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="rounded-xl border border-warning/30 bg-warning/10 px-5 py-4 text-sm text-fg">
-        <p className="font-medium text-warning">Libro interno · no es Bitcoin</p>
-        <p className="mt-1 text-fg-muted">
-          Este formulario no firma, no transmite y no crea un TXID de Mainnet.
-          Sirve para anotar intenciones o conciliar un envío ya confirmado en la
-          cadena (pega el TXID real si lo tienes).
-        </p>
-      </div>
-
       <Panel title="Nueva anotación" hint={`Referencia local ${localRef()}`}>
         <form onSubmit={onSubmit} className="grid gap-4">
           <div className="flex flex-col gap-2">

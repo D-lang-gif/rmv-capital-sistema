@@ -144,7 +144,7 @@ export const ESTADOS: Record<string, { etiqueta: string; detalle: string; tono: 
   ENVIADA_PROVEEDOR: { etiqueta: "Enviada al proveedor", detalle: "En espera de confirmación externa.", tono: "pendiente" },
   ERROR_PROVEEDOR: { etiqueta: "Error del proveedor", detalle: "El proveedor rechazó o no respondió. No se movió dinero.", tono: "error" },
   CONCILIADA: { etiqueta: "Conciliada", detalle: "Cuadrada con un comprobante externo del proveedor.", tono: "ok" },
-  APLICADA: { etiqueta: "Aplicada (interna)", detalle: "Movimiento entre cuentas del libro interno.", tono: "ok" },
+  APLICADA: { etiqueta: "Aplicada (interna)", detalle: "Movimiento entre cuentas.", tono: "ok" },
   CANCELADA: { etiqueta: "Cancelada", detalle: "Sin efecto.", tono: "neutro" },
   ENVIADO: { etiqueta: "Enviado (sin confirmar)", detalle: "El proveedor aceptó la solicitud; falta comprobante.", tono: "pendiente" },
   FALLIDO: { etiqueta: "Fallido", detalle: "Ningún proveedor lo aceptó. No se movió dinero.", tono: "error" },

@@ -50,10 +50,6 @@ export function IdentityView() {
           <div className="min-w-0">
             <p className="text-[11px] tracking-[0.2em] text-accent uppercase">Banca Soberana</p>
             <h3 className="font-display text-2xl font-medium">{MARCA}</h3>
-            <p className="mt-1 text-sm text-fg-muted">
-              Centro de comando de tesorería. Lectura de cadena, no banco emisor,
-              no SWIFT operativo.
-            </p>
           </div>
         </div>
         <dl className="mt-6 grid gap-3 sm:grid-cols-2">
@@ -68,11 +64,6 @@ export function IdentityView() {
         title="Bóveda"
         hint="Las claves de gasto no viven aquí. Si una semilla aparece en una pantalla, no la uses."
       >
-        <p className="text-sm text-fg-muted">
-          Este nexo observa direcciones públicas y anota un libro interno. No
-          deriva wallets, no construye transacciones y no exhibe WIF ni frases
-          BIP39. La cadena es la única fuente de saldo.
-        </p>
         <Button type="button" variant="outline" className="mt-4" onClick={exportBook}>
           Exportar libro (JSON)
         </Button>
