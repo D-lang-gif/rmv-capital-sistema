@@ -8,6 +8,7 @@ import { popupAviso, popupConfirmar, popupRegistrada } from "@/lib/banca/popup";
 import { mensajeError, useUsuariosStore, type CuentaInterna, type TarjetaInterna, type TipoUsuario } from "@/lib/banca/usuarios";
 import { cn } from "@/lib/utils";
 import { BotonShimmer, Campo, Card, Titulo, inputCls } from "./ui";
+import { SolicitudesRegistro } from "./solicitudes-registro";
 
 /* Banca Soberana · área de administración de usuarios (solo "soberano"). */
 
@@ -31,9 +32,10 @@ export function Frase() {
 export const USUARIO_VALIDO = /^[a-z0-9._-]{3,24}$/;
 export const CLAVE_MINIMA = 8;
 
-type Vista = "registro" | "lista" | "transferir" | "movimientos" | "servidor";
+type Vista = "registro" | "solicitudes" | "lista" | "transferir" | "movimientos" | "servidor";
 const VISTAS: Array<{ id: Vista; label: string; icon: typeof Users }> = [
   { id: "registro", label: "Registro", icon: UserPlus },
+  { id: "solicitudes", label: "Solicitudes", icon: Users },
   { id: "lista", label: "Usuarios", icon: Users },
   { id: "transferir", label: "Transferir", icon: ArrowLeftRight },
   { id: "movimientos", label: "Movimientos", icon: Landmark },
@@ -76,6 +78,7 @@ export function Usuarios({ vistaInicial = "registro" }: { vistaInicial?: Vista }
 
       <EstadoNube />
 
+      {vista === "solicitudes" && <SolicitudesRegistro />}
       {vista === "registro" && <Registro onCreado={(id) => { setDetalle(id); setVista("lista"); }} />}
       {vista === "lista" && (detalle ? <Detalle id={detalle} onVolver={() => setDetalle(null)} /> : <Lista onVer={setDetalle} />)}
       {vista === "transferir" && <Transferir />}
