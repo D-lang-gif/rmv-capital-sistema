@@ -205,7 +205,7 @@ export function EscritorioView() {
               <Payouts payouts={payouts} />
             </ErrorTarjeta>
           </div>
-          <ErrorTarjeta nombre="Comprobantes internos RMV">
+          <ErrorTarjeta nombre="Comprobantes RMV">
             <Comprobantes comps={comps} />
           </ErrorTarjeta>
         </>
@@ -627,7 +627,7 @@ const ETIQUETA_MODULO: Record<string, string> = {
   auditoria_casa: "Auditoría",
   cfdi_validar: "CFDI",
   afiliados: "Afiliados",
-  comprobantes: "Comprobantes internos RMV",
+  comprobantes: "Comprobantes RMV",
 };
 
 function ServiciosCard({ mods }: { mods: Parte<ModulosApi> }) {
@@ -647,7 +647,7 @@ function ServiciosCard({ mods }: { mods: Parte<ModulosApi> }) {
           .map(([k]) => ETIQUETA_MODULO[k] || k)
   ).filter((n) => n !== "banxico_token");
   // El servicio de comprobantes existe en la API aunque /api/modulos aún no lo enumere.
-  if (!activos.some((n) => /comprobante/i.test(n))) activos.push("Comprobantes internos RMV");
+  if (!activos.some((n) => /comprobante/i.test(n))) activos.push("Comprobantes RMV");
   return (
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -700,8 +700,8 @@ function Comprobantes({ comps }: { comps: Parte<ComprobanteApi[]> }) {
   return (
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <Titulo icon={<FileText />} sub="Emitidos por la API (no son CEP de Banxico)">
-          Comprobantes internos RMV
+        <Titulo icon={<FileText />} sub="Emitidos por la API">
+          Comprobantes RMV
         </Titulo>
         <button type="button" onClick={ir} className="text-xs text-accent underline-offset-4 hover:underline">
           Abrir sección completa
@@ -726,7 +726,7 @@ function Comprobantes({ comps }: { comps: Parte<ComprobanteApi[]> }) {
       </form>
       {verif ? (
         <p className="mb-3 text-sm" data-testid="escritorio-comprobante">
-          Folio <span className="font-mono">{verif.folio}</span> · comprobante interno RMV · firma{" "}
+          Folio <span className="font-mono">{verif.folio}</span> · firma{" "}
           {verif.firma_emisor_valida ? "válida" : "no válida"} · {verif.banco_destino_segun_clabe || "—"} ·{" "}
           {verif.monto != null ? fmtMXN(aNumero(verif.monto)) : "—"}
         </p>
@@ -738,13 +738,13 @@ function Comprobantes({ comps }: { comps: Parte<ComprobanteApi[]> }) {
             <div className="min-w-0">
               <p className="font-mono text-xs text-accent">{c.folio}</p>
               <p className="truncate text-xs text-fg-subtle">
-                {c.titulo || "Comprobante interno RMV"} · {c.fecha} {c.hora} · {c.banco_destino} {c.clabe_destino} · {c.concepto}
+                {c.titulo || "Comprobante RMV"} · {c.fecha} {c.hora} · {c.banco_destino} {c.clabe_destino} · {c.concepto}
               </p>
             </div>
             <p className="shrink-0 font-semibold tabular">{fmtMXN(aNumero(c.monto))}</p>
           </li>
         ))}
-        {!comps.error && lista.length === 0 ? <li className="py-3 text-sm text-fg-muted">Sin comprobantes internos.</li> : null}
+        {!comps.error && lista.length === 0 ? <li className="py-3 text-sm text-fg-muted">Sin comprobantes.</li> : null}
       </ul>
     </Card>
   );

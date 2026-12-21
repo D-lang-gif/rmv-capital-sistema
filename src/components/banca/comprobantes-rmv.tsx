@@ -15,8 +15,6 @@ import { popupAviso } from "@/lib/banca/popup";
 import { BotonShimmer, Campo, Card, Titulo, inputCls } from "./ui";
 import { ErrorTarjeta } from "@/components/nexus/error-pantalla";
 
-const AVISO =
-  "Estos son comprobantes internos de RMV Capital, firmados por el sistema. No son un CEP oficial de Banxico ni un documento de gobierno.";
 
 function mensaje(e: unknown) {
   return e instanceof Error ? e.message : String(e);
@@ -89,23 +87,21 @@ export function ComprobantesRmv() {
     return (
       <Card>
         <Titulo icon={<FileText />} sub="Conecta el servidor e inicia sesión de administrador para ver tus comprobantes.">
-          Comprobantes internos RMV
+          Comprobantes RMV
         </Titulo>
-        <p className="text-sm text-fg-muted">{AVISO}</p>
       </Card>
     );
   }
 
   return (
-    <ErrorTarjeta nombre="Comprobantes internos RMV">
+    <ErrorTarjeta nombre="Comprobantes RMV">
     <div className="flex flex-col gap-4" data-testid="comprobantes-rmv">
       <Card>
-        <Titulo icon={<ShieldCheck />} sub={AVISO}>
-          Comprobantes internos RMV
+        <Titulo icon={<ShieldCheck />}>
+          Comprobantes RMV
         </Titulo>
         <p className="text-sm text-fg-muted">
-          Consulta por clave de rastreo (igual que el comando <span className="font-mono">rmv cep</span>) y el voucher
-          firmado. SPEI solo se registra y se concilia: aquí no se mueve dinero.
+          Consulta por clave de rastreo, igual que el comando <span className="font-mono">rmv cep</span>.
         </p>
       </Card>
 
@@ -134,7 +130,7 @@ export function ComprobantesRmv() {
               <dt className="text-fg-muted">Folio</dt>
               <dd className="font-mono">{verif.folio}</dd>
               <dt className="text-fg-muted">Tipo</dt>
-              <dd>Comprobante interno RMV{verif.formato === "historico" ? " (archivo histórico)" : ""}</dd>
+              <dd>Comprobante RMV{verif.formato === "historico" ? " (archivo histórico)" : ""}</dd>
               <dt className="text-fg-muted">Emisor</dt>
               <dd>{verif.emisor || "RMV Capital"}</dd>
               <dt className="text-fg-muted">Firma</dt>
@@ -148,8 +144,8 @@ export function ComprobantesRmv() {
         </Card>
 
         <Card>
-          <Titulo icon={<FileText />} sub="Ruta /api/voucher/… · comprobante interno, no CEP de Banxico">
-            Voucher interno
+          <Titulo icon={<FileText />} sub="Ruta /api/voucher/…">
+            Voucher
           </Titulo>
           <form onSubmit={(e) => void verVoucher(e)} className="flex flex-col gap-3">
             <Campo label="Folio del voucher" htmlFor="vou-folio">
@@ -182,7 +178,7 @@ export function ComprobantesRmv() {
               ) : null}
               {voucher.voucher_xml_descifrado ? (
                 <details className="rounded-lg bg-white/[0.04] px-3 py-2">
-                  <summary className="cursor-pointer text-xs text-fg-muted">Ver XML interno (no es CEP oficial)</summary>
+                  <summary className="cursor-pointer text-xs text-fg-muted">Ver XML</summary>
                   <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px] text-fg-muted">
                     {voucher.voucher_xml_descifrado}
                   </pre>
@@ -204,7 +200,7 @@ export function ComprobantesRmv() {
               <div className="min-w-0">
                 <p className="font-mono text-xs text-accent">{c.folio}</p>
                 <p className="truncate text-xs text-fg-subtle">
-                  {c.titulo || "Comprobante interno RMV"} · {c.fecha} {c.hora} · {c.banco_destino} {c.clabe_destino} ·{" "}
+                  {c.titulo || "Comprobante RMV"} · {c.fecha} {c.hora} · {c.banco_destino} {c.clabe_destino} ·{" "}
                   {c.concepto}
                 </p>
               </div>
@@ -212,7 +208,7 @@ export function ComprobantesRmv() {
             </li>
           ))}
           {!errorLista && lista.length === 0 ? (
-            <li className="py-3 text-sm text-fg-muted">Sin comprobantes internos por ahora.</li>
+            <li className="py-3 text-sm text-fg-muted">Sin comprobantes por ahora.</li>
           ) : null}
         </ul>
       </Card>

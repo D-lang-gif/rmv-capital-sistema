@@ -60,6 +60,20 @@ export function IdentityView() {
         </dl>
       </Panel>
 
+      <Panel title="Qué es RMV">
+        <div className="flex flex-col gap-4 text-sm leading-relaxed text-fg">
+          <p>
+            RMV Capital es Banca Soberana, el sistema que construyó Raúl Muñoz Villa. Nació con un celular, una computadora y mucha investigación, después de quince años de estudiar cómo funcionan los sistemas financieros.
+          </p>
+          <p>
+            No se trata solo de Bitcoin. La idea es una forma más transparente de manejar el dinero, orientada a la soberanía financiera: que se vea de dónde sale cada movimiento y que la economía pueda servir a quienes menos tienen.
+          </p>
+          <p>
+            Se construyó estudiando cómo funciona el dinero y armándolo desde cero, con el derecho a crear y a expresarse. Participar no tiene costo. Quien quiera ser parte, bienvenido.
+          </p>
+        </div>
+      </Panel>
+
       <Panel
         title="Bóveda"
         hint="Las claves de gasto no viven aquí. Si una semilla aparece en una pantalla, no la uses."
