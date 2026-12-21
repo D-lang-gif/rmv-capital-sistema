@@ -1,4 +1,4 @@
-export const VERSION = "11.0.0";
+export const VERSION = "11.1.0";
 export const APP_NAME = "RMV Capital";
 export const OWNER = "Raúl Muñoz Villa";
 export const TITLE = "Señor Soberano";
