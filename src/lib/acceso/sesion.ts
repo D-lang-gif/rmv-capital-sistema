@@ -7,7 +7,6 @@
  */
 import {
   EmailAuthProvider,
-  createUserWithEmailAndPassword,
   reauthenticateWithCredential,
   signInWithEmailAndPassword,
   signOut,
@@ -18,8 +17,33 @@ import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/app";
 import { USUARIO_ADMIN, correoDe } from "@/lib/firebase/config";
 import { loginAfiliado } from "@/lib/banca/afiliado";
-import { guardarApiActiva, guardarToken } from "@/lib/banca/api";
+import { apiActiva, guardarApiActiva, guardarToken } from "@/lib/banca/api";
 import { limpiarClave, verificarAcceso } from "./verificar";
+
+function hostActual(): string {
+  try {
+    return location.hostname;
+  } catch {
+    return "";
+  }
+}
+
+/** El relé de la API solo admite el origen de GitHub Pages, salvo que el usuario ya conectó el servidor. */
+function puedeIntentarLoginApi(): boolean {
+  if (apiActiva()) return true;
+  return hostActual() === "d-lang-gif.github.io";
+}
+
+/** Firebase Auth del proyecto está autorizado para GitHub Pages y el emulador local. */
+function puedeUsarNube(): boolean {
+  const h = hostActual();
+  if (h === "d-lang-gif.github.io") return true;
+  try {
+    return new URLSearchParams(location.search).has("emulador");
+  } catch {
+    return false;
+  }
+}
 
 const NUBE_MS = 8000;
 
@@ -72,14 +96,8 @@ export async function iniciarSesion(usuarioEscrito: string, claveEscrita: string
         cred = await conTiempo(signInWithEmailAndPassword(auth, correo, clave));
       } catch (e) {
         if (!NO_EXISTE.includes(codigo(e))) throw e;
-        try {
-          cred = await conTiempo(createUserWithEmailAndPassword(auth, correo, clave));
-        } catch (e2) {
-          if (codigo(e2) === "auth/email-already-in-use") {
-            return { ok: true, rol: "admin", nube: false, aviso: "La cuenta de nube del administrador tiene otra contraseña. Banca › Usuarios queda sin conexión." };
-          }
-          throw e2;
-        }
+        // La cuenta de nube del administrador no se crea desde el navegador.
+        return { ok: true, rol: "admin", nube: false, aviso: "La cuenta de nube del administrador no existe o la contraseña no coincide. Banca › Usuarios queda sin conexión." };
       }
       try {
         await conTiempo(asegurarAdmin(cred.user));
@@ -101,7 +119,10 @@ export async function iniciarSesion(usuarioEscrito: string, claveEscrita: string
   }
 
   // 1) Afiliado en la API MAESTRA (JWT propio; no usa el token de administrador).
-  const apiIntento = await loginAfiliado(usuario, clave);
+  // En localhost / Grok Build el relé solo admite GitHub Pages: no llamar si CORS fallaría.
+  const apiIntento = puedeIntentarLoginApi()
+    ? await loginAfiliado(usuario, clave)
+    : { ok: false as const, motivo: "red" as const, error: "API no consultada en este origen." };
   if (apiIntento.ok) {
     return {
       ok: true,
@@ -118,6 +139,10 @@ export async function iniciarSesion(usuarioEscrito: string, claveEscrita: string
     return { ok: true, rol: "admin", nube: false };
   }
   if (apiIntento.motivo === "baja") return { ok: false, error: apiIntento.error };
+
+  if (!puedeUsarNube()) {
+    return { ok: false, error: "Usuario o contraseña incorrectos." };
+  }
 
   try {
     const cred = await conTiempo(signInWithEmailAndPassword(auth, correo, clave));

@@ -1,6 +1,8 @@
 import { FormEvent, useEffect, useState } from "react";
+import { Calculator, Zap } from "lucide-react";
 import { calcularApy } from "@/lib/apy/calculo";
 import { APY_TASA_BASE } from "@/lib/banca/datos";
+import { Card, Titulo, inputCls } from "@/components/banca/ui";
 
 const num = new Intl.NumberFormat("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -23,70 +25,88 @@ export function ApyFastView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const input =
-    "mt-1.5 h-11 w-full rounded-lg border border-[#333] bg-white/5 px-3 text-base text-white tabular focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e94560]";
-
   return (
-    <div className="flex justify-center py-2 sm:py-6">
-      <div
-        className="w-full max-w-[420px] rounded-2xl border border-[#e94560] bg-[#0a0a1a] p-6 text-center text-white shadow-[0_0_40px_rgba(233,69,96,0.15)] sm:p-10"
-        data-testid="apy-card"
-      >
-        <h1 className="text-2xl font-bold text-[#e94560]">⚡ APY FAST</h1>
-        <div className="mt-2 text-6xl font-extrabold text-[#ffd93d] tabular sm:text-7xl">{APY_TASA_BASE}%</div>
-        <div className="mt-2 text-sm text-[#888]">Interés Compuesto · 365 días</div>
-        <div className="mt-1 text-sm font-semibold tracking-wider text-[#4ecdc4]">🔐 SÉPTIMO ÁNGEL</div>
-        <hr className="my-5 border-[#333]" />
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
+      <header>
+        <p className="text-[11px] font-medium tracking-[0.22em] text-fg-muted uppercase">Calculadora</p>
+        <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
+          <span className="text-gradient">APY Fast</span>
+        </h1>
+        <p className="mt-2 text-sm text-fg-muted">
+          Interés compuesto con la tasa base del portal ({APY_TASA_BASE} % anual). Es un cálculo, no un producto
+          contratado ni un rendimiento acreditado.
+        </p>
+      </header>
+
+      <Card data-testid="apy-card">
+        <Titulo icon={<Zap />} sub="Tasa anual base del sistema">
+          {APY_TASA_BASE}% APY
+        </Titulo>
         <form
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
             calcular();
           }}
-          className="flex flex-col gap-3 text-left"
+          className="flex flex-col gap-4"
         >
-          <label className="text-sm text-[#ccc]" htmlFor="apy-monto">
-            💰 Monto
-            <input id="apy-monto" type="number" inputMode="decimal" className={input} value={monto} onChange={(e) => setMonto(e.target.value)} />
+          <label className="text-sm text-fg-muted" htmlFor="apy-monto">
+            Monto
+            <input
+              id="apy-monto"
+              type="number"
+              inputMode="decimal"
+              className={`${inputCls} mt-1.5 tabular`}
+              value={monto}
+              onChange={(e) => setMonto(e.target.value)}
+            />
           </label>
-          <label className="text-sm text-[#ccc]" htmlFor="apy-dias">
-            📅 Días
-            <input id="apy-dias" type="number" inputMode="numeric" className={input} value={dias} onChange={(e) => setDias(e.target.value)} />
+          <label className="text-sm text-fg-muted" htmlFor="apy-dias">
+            Días
+            <input
+              id="apy-dias"
+              type="number"
+              inputMode="numeric"
+              className={`${inputCls} mt-1.5 tabular`}
+              value={dias}
+              onChange={(e) => setDias(e.target.value)}
+            />
           </label>
-          <button type="submit" className="mt-1 h-12 w-full rounded-lg bg-[#e94560] text-base font-semibold text-white transition-colors hover:bg-[#ff6b6b]">
-            🚀 Calcular
-          </button>
-          <button
-            type="button"
-            onClick={rapido}
-            className="h-12 w-full rounded-lg bg-[#ffd93d] text-base font-semibold text-black transition-colors hover:bg-[#ffe66d]"
-          >
-            ⚡ Rápido
-          </button>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <button type="submit" className="btn-shimmer flex h-11 items-center justify-center gap-2 rounded-lg text-sm">
+              <Calculator className="size-4" /> Calcular
+            </button>
+            <button
+              type="button"
+              onClick={rapido}
+              className="flex h-11 items-center justify-center rounded-lg border border-border text-sm text-fg hover:bg-surface-2"
+            >
+              Ejemplo 10,000 · 365 días
+            </button>
+          </div>
         </form>
         {res ? (
-          <div className="mt-5 rounded-lg bg-black/30 px-4 py-2 text-left" data-testid="apy-resultado">
-            <div className="flex justify-between border-b border-white/5 py-2">
-              <span>📊 APY</span>
-              <span className="font-semibold text-[#ffd93d] tabular" data-testid="apy-apy">
+          <dl className="mt-5 divide-y divide-border" data-testid="apy-resultado">
+            <div className="flex justify-between py-2 text-sm">
+              <dt className="text-fg-muted">APY</dt>
+              <dd className="font-semibold tabular text-accent" data-testid="apy-apy">
                 {num.format(res.apy)}%
-              </span>
+              </dd>
             </div>
-            <div className="flex justify-between border-b border-white/5 py-2">
-              <span>💰 Final</span>
-              <span className="font-semibold tabular" data-testid="apy-final">
+            <div className="flex justify-between py-2 text-sm">
+              <dt className="text-fg-muted">Final</dt>
+              <dd className="font-semibold tabular" data-testid="apy-final">
                 ${num.format(res.final)}
-              </span>
+              </dd>
             </div>
-            <div className="flex justify-between py-2">
-              <span>📈 Ganancia</span>
-              <span className="font-semibold text-[#e94560] tabular" data-testid="apy-ganancia">
+            <div className="flex justify-between py-2 text-sm">
+              <dt className="text-fg-muted">Ganancia</dt>
+              <dd className="font-semibold tabular" data-testid="apy-ganancia">
                 ${num.format(res.ganancia)}
-              </span>
+              </dd>
             </div>
-          </div>
+          </dl>
         ) : null}
-        <div className="mt-5 text-xs text-[#555]">Banca Soberana · RAÚL MUÑOZ VILLA</div>
-      </div>
+      </Card>
     </div>
   );
 }

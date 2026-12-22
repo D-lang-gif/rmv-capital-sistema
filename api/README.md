@@ -21,5 +21,7 @@ Notas:
   `python cambiar_clave_admin.py`.
 - CORS: solo `localhost`/`127.0.0.1` y los orígenes de `RMV_CORS_ORIGINS` (para el sitio publicado:
   `https://d-lang-gif.github.io`).
+- `/api/cuentas`, `/api/saldo` y `/api/transacciones` exigen token. Un administrador ve todas las cuentas; cualquier otro usuario solo las cuentas con su `usuario`.
+- `/api/transaccion` rechaza montos menores o iguales a cero y solo permite debitar una cuenta propia, salvo al administrador.
 - `/api/conciliar/importar` responde «conciliador.py no encontrado» si ese archivo no está (no se incluye aquí).
 - Banxico: token gratis en https://www.banxico.org.mx/SieAPIRest/service/v1/token

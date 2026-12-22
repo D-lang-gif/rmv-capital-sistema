@@ -10,6 +10,7 @@ La llave privada de STP **solo vive en este servidor**. Nunca se sube al reposit
 | --- | --- |
 | `STP_PRIVATE_KEY_PATH` | Ruta al archivo PEM de la llave privada registrada ante STP |
 | `STP_KEY_PASSPHRASE` | Frase de la llave privada |
+| `STP_RELAY_TOKEN` | Token de al menos 24 caracteres. El relay rechaza `/stp/registraOrden` si falta o no coincide. No se sube a git. |
 | `STP_EMPRESA` | Empresa asignada por STP (si se define, prevalece sobre la enviada por el navegador) |
 | `STP_AMBIENTE` | `pruebas` o `produccion` (por omisión `pruebas`) |
 | `STP_URL_PRUEBAS` | URL completa de `…/speiws/rest/ordenPago/registra` del ambiente de pruebas que te asigne STP |
@@ -32,8 +33,8 @@ Publícalo detrás de HTTPS (nginx, Cloudflare Tunnel, etc.) y captura esa URL e
 
 ## Endpoint
 
-`POST /stp/registraOrden` — cuerpo JSON con los campos de la orden (claveRastreo, conceptoPago, cuentaBeneficiario, nombreBeneficiario, rfcCurpBeneficiario, institucionContraparte, monto, referenciaNumerica, cuentaOrdenante, empresa…).
-Respuesta: `{ "id": <id STP>, "estado": "ENVIADA" }` o `{ "estado": "RECHAZADA", ... }`.
+`POST /stp/registraOrden` — exige `Authorization: Bearer <STP_RELAY_TOKEN>`. Cuerpo JSON con los campos de la orden (claveRastreo, conceptoPago, cuentaBeneficiario, nombreBeneficiario, rfcCurpBeneficiario, institucionContraparte, monto, referenciaNumerica, cuentaOrdenante, empresa…). El monto debe ser mayor que cero.
+Respuesta: `{ "id": <id STP>, "estado": "ENVIADA" }` o `{ "estado": "RECHAZADA", ... }`. Sin token válido responde 401.
 
 CORS restringido a `https://d-lang-gif.github.io`.
 

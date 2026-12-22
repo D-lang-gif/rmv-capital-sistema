@@ -4,7 +4,14 @@
 
 **Autor: Raúl Muñoz Villa** · © 2026 · Todos los derechos reservados (ver [LICENSE](LICENSE)).
 
-Sistema web de **Raúl Muñoz Villa** que junta en un solo lugar, con un solo inicio de sesión:
+Sistema web de **Raúl Muñoz Villa** que junta en un solo lugar, con un solo inicio de sesión.
+
+Versión actual del portal: **12.0.0**. Hay dos builds:
+
+- `npm run dev` / `npm run build` → app web moderna (`dist/`, base `/`) para desarrollo local y Grok Build.
+- `npm run build:pages` → sitio estático de GitHub Pages (`sitio/`, base `/rmv-capital-sistema/`).
+
+Sin API conectada, la Banca muestra **DEMO / SIN CONEXIÓN A API**. SPEI no se ejecuta solo (`auto_execute` / `SPEI_AUTO_EXECUTE` permanece apagado).
 
 1. **Tesorería Bitcoin**: Mesa (precio BTC, altura de bloque, comisiones y gráfica de 30 días en vivo), Libro, Anotaciones, Explorador, Observatorio e Identidad.
 2. **Banca** (Banca Soberana v4.0): Dashboard, SPEI, Tarjetas, Pagos, Recargas, Token, Certificados, Usuarios, Pasarela y Servidor. Los afiliados tienen su propio menú (`#/afiliado`) con Status, Operaciones, Envíos, Pagos y Token digital.
@@ -143,8 +150,13 @@ Para probarlo antes en tu computadora (Node.js 22):
 
 ```bash
 npm install
-npm run build        # genera sitio/
-npm run preview      # abre http://127.0.0.1:8099/rmv-capital-sistema/
+npm run dev          # http://127.0.0.1:5173/
+npm run typecheck
+npm test
+npm run build        # genera dist/
+npm run preview      # http://127.0.0.1:4173/
+npm run build:pages  # genera sitio/ para GitHub Pages
+npm run preview:pages
 ```
 
 Las versiones de las librerías están fijas en `package.json`.

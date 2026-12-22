@@ -374,8 +374,8 @@ function ConexionesCard({ sonda, conex, sesion }: { sonda: Sonda | null; conex: 
             })}
           </ul>
           <p className="mt-2 text-xs text-fg-subtle">
-            Envío automático al proveedor (SPEI_AUTO_EXECUTE): {conex.datos.spei_auto_execute ? "activado" : "apagado"}. «Configurado»
-            solo indica que hay llaves con forma real; la API nunca envía las llaves.
+            Envío automático al proveedor (SPEI_AUTO_EXECUTE): {conex.datos.spei_auto_execute ? "activado en la API — este portal no lo usa para pagar solo" : "apagado"}. «Configurado»
+            solo indica que hay llaves con forma real; la API nunca envía las llaves. El cliente mantiene auto_execute en false.
           </p>
         </>
       )}

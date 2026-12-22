@@ -10,5 +10,8 @@ CREDENCIALES*.txt
 api/.venv/
 __pycache__/
 node_modules/
-# Se genera con npm run build (lo publica el workflow)
+package-lock.json
+# Se genera con npm run build (Grok Build / preview)
+dist/
+# Se genera con npm run build:pages (lo publica el workflow)
 sitio/

@@ -11,7 +11,7 @@ service cloud.firestore {
     }
     // Administrador = el uid guardado en config/admin (se escribe una sola vez y nunca cambia).
     function esAdmin() {
-      return dentro() && exists(/databases/$(database)/documents/config/admin)
+      return esSoberano() && exists(/databases/$(database)/documents/config/admin)
         && get(/databases/$(database)/documents/config/admin).data.uid == request.auth.uid;
     }
     function perfilActivo() {
