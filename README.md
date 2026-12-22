@@ -119,14 +119,15 @@ sh iniciar_local.sh
 ### Conectar el sitio publicado con tu API
 
 1. Arranca la API en Termux con `RMV_STATIC_AUTH_TOKEN` (mínimo 24 caracteres, guardado fuera de git) y
-   `RMV_CORS_ORIGINS=https://d-lang-gif.github.io`. Publícala con el relé fijo de Cloudflare Worker
-   (no cambia al reiniciar el túnel): `https://rmv-api.rmv-201258.workers.dev`.
+   `RMV_CORS_ORIGINS` con el origen del sitio. Publícala en el servidor de Termux:
+   `https://apibanco.rmvcapital.mx`.
 2. En el sitio: Escritorio o Banca → Servidor → **Conectar con mi servidor**. La dirección por defecto
-   ya es el relé fijo; solo pega otra si usas un túnel distinto (se guarda en este navegador).
+   ya es `https://apibanco.rmvcapital.mx`; solo pega otra si usas un servidor distinto (se guarda en este navegador).
+   Si el navegador tenía guardado el relé viejo, se cambia solo a esta dirección.
 3. En «Autorización del servidor» pega tu `RMV_STATIC_AUTH_TOKEN` (o entra con usuario/contraseña de la API).
    El token vive solo en este navegador (pestaña, o «Recordar» = localStorage); nunca en el código.
-4. Dirección por defecto: `VITE_RMV_API_URL` al compilar; si no existe, el relé fijo `https://rmv-api.rmv-201258.workers.dev`
-   (Cloudflare Worker → túnel de Termux). Se puede cambiar en Banca → Servidor o en el Escritorio.
+4. Dirección por defecto: `VITE_RMV_API_URL` al compilar; si no existe, `https://apibanco.rmvcapital.mx`
+   (servidor de Termux). Se puede cambiar en Banca → Servidor o en el Escritorio. `/api/health` indica si ese servidor está en línea o apagado.
    Tras entrar, la vista inicial es **Escritorio** (`#/escritorio`): conexiones, saldos, movimientos, SPEI/payouts y
    comprobantes internos, actualizados cada 30 s.
 5. Los movimientos muestran el estado real de la API: Orden pendiente, Enviada al proveedor, Error del proveedor,

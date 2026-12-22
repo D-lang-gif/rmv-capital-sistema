@@ -6,7 +6,7 @@
  * Dirección del servidor (en este orden):
  *   1. La que el usuario pegó en Banca → Servidor (localStorage, sin recompilar).
  *   2. VITE_RMV_API_URL al compilar.
- *   3. URL_RELE_FIJO: relé fijo de Cloudflare Worker que reenvía al túnel de Termux (no cambia al reiniciar).
+ *   3. URL_API_TERMUX: servidor de Termux en https://apibanco.rmvcapital.mx
  *
  * Autorización: el usuario escribe en tiempo de ejecución su RMV_STATIC_AUTH_TOKEN o entra con
  * usuario/contraseña (JWT). Nunca se guarda un token en el código ni en el repositorio.
@@ -15,13 +15,16 @@ const CLAVE_URL = "rmv-api-url";
 const CLAVE_TOKEN = "rmv-api-token";
 const CLAVE_ACTIVA = "rmv-api-activa";
 
-/** Relé fijo (Cloudflare Worker → túnel de Termux). Dirección por defecto. */
+/** Servidor de Termux de Raúl. Dirección por defecto de la API. */
+export const URL_API_TERMUX = "https://apibanco.rmvcapital.mx";
+/** @deprecated relé de Cloudflare anterior; se reconoce solo para migrarlo al servidor de Termux. */
 export const URL_RELE_FIJO = "https://rmv-api.rmv-201258.workers.dev";
-/** @deprecated túnel trycloudflare anterior; se conserva solo para reconocerlo y migrarlo al relé fijo. */
+/** @deprecated túnel trycloudflare anterior; se conserva solo para reconocerlo y migrarlo. */
 export const URL_PRODUCCION_CF = "https://roulette-rhythm-kurt-showed.trycloudflare.com";
 
-/** Direcciones viejas que ya no sirven desde GitHub Pages (se cambian por la dirección por defecto). */
+/** Direcciones viejas que se cambian por el servidor de Termux. */
 const URLS_LEGACY = [
+  URL_RELE_FIJO,
   URL_PRODUCCION_CF,
   "http://10.24.85.184:5001",
   "http://10.24.85.184",
@@ -29,8 +32,19 @@ const URLS_LEGACY = [
 ];
 
 export const API_POR_DEFECTO = (
-  (import.meta.env.VITE_RMV_API_URL as string | undefined)?.trim() || URL_RELE_FIJO
+  (import.meta.env.VITE_RMV_API_URL as string | undefined)?.trim() || URL_API_TERMUX
 ).replace(/\/+$/, "");
+
+function esUrlLegacy(u: string): boolean {
+  const n = normalizarUrl(u) ?? u.trim().replace(/\/+$/, "");
+  if (URLS_LEGACY.includes(n) || URLS_LEGACY.includes(u.trim().replace(/\/+$/, ""))) return true;
+  try {
+    const host = new URL(n).hostname;
+    return host === "rmv-api.rmv-201258.workers.dev" || host.endsWith(".trycloudflare.com");
+  } catch {
+    return false;
+  }
+}
 
 /** Normaliza y valida una dirección: https://… (o http://localhost / 127.0.0.1 para pruebas en la PC). */
 export function normalizarUrl(u: string): string | null {
@@ -65,12 +79,16 @@ export function guardarApiActiva(activa: boolean) {
 export function urlApi(): string {
   try {
     const guardada = localStorage.getItem(CLAVE_URL);
-    if (!guardada || URLS_LEGACY.includes(guardada) || !normalizarUrl(guardada)) return API_POR_DEFECTO;
-    return guardada;
+    if (!guardada || esUrlLegacy(guardada) || !normalizarUrl(guardada)) {
+      if (guardada && esUrlLegacy(guardada)) localStorage.setItem(CLAVE_URL, API_POR_DEFECTO);
+      return API_POR_DEFECTO;
+    }
+    return normalizarUrl(guardada) ?? API_POR_DEFECTO;
   } catch {
     return API_POR_DEFECTO;
   }
 }
+
 /** Guarda la dirección pegada por el usuario. Devuelve false si no es válida. Vacía = volver al valor por defecto. */
 export function guardarUrlApi(url: string): boolean {
   try {
@@ -166,7 +184,16 @@ export function nuevaLlaveIdempotencia(): string {
 
 export type Salud = { status: string; version?: string; timestamp?: string };
 
-/** ¿La dirección es el relé fijo (Cloudflare Worker)? */
+/** ¿La dirección es el servidor de Termux por defecto? */
+export function esServidorTermux(u: string = urlApi()): boolean {
+  try {
+    return new URL(u).hostname === "apibanco.rmvcapital.mx";
+  } catch {
+    return false;
+  }
+}
+
+/** @deprecated el relé de Cloudflare ya no es la dirección por defecto. */
 export function esRele(u: string = urlApi()): boolean {
   try {
     return new URL(u).hostname.endsWith(".workers.dev");
@@ -177,10 +204,11 @@ export function esRele(u: string = urlApi()): boolean {
 
 /**
  * Prueba de salud con latencia (ruta pública /api/health, sin token).
- *  - "en_linea": la API respondió.
- *  - "tunel_caido": el relé respondió 503 {status:"offline"} (túnel no registrado o caído).
+ *  - "en_linea": el servidor de Termux respondió /api/health.
+ *  - "tunel_caido": hubo respuesta 503 {status:"offline"}.
  *  - "error_http": hubo respuesta pero con error (p. ej. 502).
- *  - "sin_respuesta": no se pudo leer respuesta (túnel/API apagados, Cloudflare 530 sin CORS, o sin red).
+ *  - "sin_respuesta": no se pudo leer respuesta (servidor apagado, CORS o sin red).
+ *  - "apagado": la conexión está desactivada en este navegador; igual se puede sondear con forzar.
  */
 export type Sonda = {
   estado: "en_linea" | "tunel_caido" | "error_http" | "sin_respuesta" | "apagado";
@@ -189,9 +217,9 @@ export type Sonda = {
   salud: Salud | null;
   url: string;
 };
-export async function sondearSalud(ms = 8000): Promise<Sonda> {
+export async function sondearSalud(ms = 8000, forzar = false): Promise<Sonda> {
   const url = urlApi();
-  if (!apiActiva()) return { estado: "apagado", ms: null, http: null, salud: null, url };
+  if (!forzar && !apiActiva()) return { estado: "apagado", ms: null, http: null, salud: null, url };
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
   const t0 = performance.now();

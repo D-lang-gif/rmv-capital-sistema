@@ -1,6 +1,6 @@
 /**
  * Escritorio único (vista inicial tras entrar): conexiones, saldos, movimientos, payouts/SPEI y
- * comprobantes internos, todo leído de la API MAESTRA real (por el relé fijo o la dirección guardada).
+ * comprobantes internos, todo leído de la API MAESTRA real (servidor de Termux o la dirección guardada).
  * Se actualiza cada 30 s mientras la pestaña está visible. Sin datos inventados: si algo no responde, se dice.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -221,12 +221,12 @@ function Conectar({ onListo }: { onListo: () => void }) {
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
       <h1 className="text-2xl font-extrabold tracking-tight">Escritorio</h1>
       <Card>
-        <Titulo icon={<Plug />} sub="Relé fijo de Cloudflare → tu API en Termux">
+        <Titulo icon={<Plug />} sub="Servidor de Termux · apibanco.rmvcapital.mx">
           Conectar con mi servidor
         </Titulo>
         <p className="mb-3 text-sm text-fg-muted">
           El Escritorio lee tu API real: conexiones, saldos, movimientos, SPEI y comprobantes. La dirección por defecto es
-          el relé fijo; puedes cambiarla aquí o en Banca → Servidor.
+          https://apibanco.rmvcapital.mx; puedes cambiarla aquí o en Banca → Servidor.
         </p>
         <form
           className="flex flex-col gap-2 sm:flex-row"
@@ -257,12 +257,12 @@ function Conectar({ onListo }: { onListo: () => void }) {
 
 /* ───────────── Conexiones ───────────── */
 const TEXTO_SONDA: Record<Sonda["estado"], { t: string; d: string; ok: boolean }> = {
-  en_linea: { t: "En línea", d: "La API respondió.", ok: true },
-  tunel_caido: { t: "Túnel caído", d: "El relé responde, pero no hay túnel registrado desde Termux.", ok: false },
+  en_linea: { t: "Servidor Termux en línea", d: "La API respondió /api/health.", ok: true },
+  tunel_caido: { t: "Servidor Termux apagado", d: "El servidor respondió, pero se reportó fuera de línea.", ok: false },
   error_http: { t: "Con error", d: "Hubo respuesta, pero con error.", ok: false },
   sin_respuesta: {
-    t: "Sin respuesta",
-    d: "No llegó respuesta legible: API o túnel apagados en Termux, o la API no permite este origen (RMV_CORS_ORIGINS).",
+    t: "Servidor Termux apagado",
+    d: "No llegó respuesta de /api/health: el servidor está apagado o no permite este origen (RMV_CORS_ORIGINS).",
     ok: false,
   },
   apagado: { t: "Desconectado", d: "Conexión apagada en este navegador.", ok: false },
@@ -297,7 +297,7 @@ function ConexionesCard({ sonda, conex, sesion }: { sonda: Sonda | null; conex: 
   return (
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <Titulo icon={<Server />} sub="Externo (relé/túnel) y host (API en Termux)">
+        <Titulo icon={<Server />} sub="Salud de /api/health en el servidor de Termux">
           Conexiones
         </Titulo>
         <button type="button" onClick={ir} className="text-xs text-accent underline-offset-4 hover:underline">
@@ -317,7 +317,7 @@ function ConexionesCard({ sonda, conex, sesion }: { sonda: Sonda | null; conex: 
           }
         />
         <Fila
-          k={rele ? "Relé fijo + túnel" : "Túnel directo"}
+          k={rele ? "Relé anterior" : "Servidor Termux"}
           v={
             sonda ? (
               rele ? (
