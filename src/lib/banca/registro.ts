@@ -21,7 +21,9 @@ export function urlRegistroApi(): string {
     /* sin ventana */
   }
   try {
-    return urlApi() || URL_RELE_FIJO;
+    const u = urlApi();
+    if (!u || /\.trycloudflare\.com($|\/)/i.test(u)) return URL_RELE_FIJO;
+    return u;
   } catch {
     return URL_RELE_FIJO;
   }
@@ -35,10 +37,18 @@ async function pedir<T>(ruta: string, init: RequestInit = {}, admin = false): Pr
     headers.Authorization = "Bearer " + t;
   }
   let r: Response;
+  const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
   try {
-    r = await fetch(urlRegistroApi() + ruta, { ...init, headers, signal: AbortSignal.timeout(15000) });
+    r = await fetch(urlRegistroApi() + ruta, {
+      ...init,
+      headers,
+      ...(ctrl ? { signal: ctrl.signal } : {}),
+    });
   } catch {
     throw new Error("No se pudo conectar con el servidor de RMV. Tu registro no se guardó; intenta de nuevo más tarde.");
+  } finally {
+    if (timer) clearTimeout(timer);
   }
   const cuerpo = (await r.json().catch(() => ({}))) as Record<string, unknown>;
   if (!r.ok) {
