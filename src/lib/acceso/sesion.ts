@@ -7,7 +7,6 @@
  */
 import {
   EmailAuthProvider,
-  createUserWithEmailAndPassword,
   reauthenticateWithCredential,
   signInWithEmailAndPassword,
   signOut,
@@ -97,14 +96,8 @@ export async function iniciarSesion(usuarioEscrito: string, claveEscrita: string
         cred = await conTiempo(signInWithEmailAndPassword(auth, correo, clave));
       } catch (e) {
         if (!NO_EXISTE.includes(codigo(e))) throw e;
-        try {
-          cred = await conTiempo(createUserWithEmailAndPassword(auth, correo, clave));
-        } catch (e2) {
-          if (codigo(e2) === "auth/email-already-in-use") {
-            return { ok: true, rol: "admin", nube: false, aviso: "La cuenta de nube del administrador tiene otra contraseña. Banca › Usuarios queda sin conexión." };
-          }
-          throw e2;
-        }
+        // La cuenta de nube del administrador no se crea desde el navegador.
+        return { ok: true, rol: "admin", nube: false, aviso: "La cuenta de nube del administrador no existe o la contraseña no coincide. Banca › Usuarios queda sin conexión." };
       }
       try {
         await conTiempo(asegurarAdmin(cred.user));
