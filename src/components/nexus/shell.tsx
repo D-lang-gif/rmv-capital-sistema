@@ -32,7 +32,8 @@ import { ApyFastView } from "@/components/apy/apy-fast";
 import { EscritorioView } from "@/components/escritorio/escritorio";
 import type { NexusView } from "@/lib/nexus/types";
 import { useRutaHash } from "@/lib/rutas";
-import { etiquetaConexionApi, modoSinApi } from "@/lib/banca/modo";
+import { ETIQUETA_CONECTADO, ETIQUETA_SIN_API, ETIQUETA_SIN_SERVIDOR, modoSinApi } from "@/lib/banca/modo";
+import { apiActiva, sondearSalud } from "@/lib/banca/api";
 import { AvisoDemo } from "@/components/banca/aviso-demo";
 import { ExplorerView } from "./explorer";
 import { IdentityView } from "./identity";
@@ -154,7 +155,7 @@ function NexusShell() {
   useRutaHash();
   const [menu, setMenu] = useState(false);
   const [clock, setClock] = useState(() => new Date());
-  const [apiTxt, setApiTxt] = useState(etiquetaConexionApi);
+  const [apiTxt, setApiTxt] = useState(ETIQUETA_SIN_API);
 
   useEffect(() => {
     const id = window.setInterval(() => setClock(new Date()), 1000);
@@ -162,10 +163,18 @@ function NexusShell() {
   }, []);
 
   useEffect(() => {
-    const sync = () => setApiTxt(etiquetaConexionApi());
+    const sync = () => {
+      if (!apiActiva()) {
+        setApiTxt(ETIQUETA_SIN_API);
+        return;
+      }
+      void sondearSalud().then((s) => {
+        setApiTxt(s.estado === "en_linea" ? ETIQUETA_CONECTADO : ETIQUETA_SIN_SERVIDOR);
+      });
+    };
     sync();
     window.addEventListener("storage", sync);
-    const id = window.setInterval(sync, 4000);
+    const id = window.setInterval(sync, 8000);
     return () => {
       window.removeEventListener("storage", sync);
       window.clearInterval(id);

@@ -50,7 +50,7 @@ export function BancaView() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="flex items-center gap-2 text-[11px] font-medium tracking-[0.22em] text-fg-muted uppercase">
-            {modoSinApi() ? "DEMO / SIN CONEXIÓN A API" : etiquetaConexionApi()} · v{VERSION_BANCO}
+            {modoSinApi() ? "Modo local · Sin conexión a API" : etiquetaConexionApi()} · v{VERSION_BANCO}
           </p>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
             <span className="text-gradient">{NOMBRE_BANCO}</span>

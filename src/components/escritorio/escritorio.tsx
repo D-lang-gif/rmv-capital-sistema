@@ -257,11 +257,11 @@ function Conectar({ onListo }: { onListo: () => void }) {
 
 /* ───────────── Conexiones ───────────── */
 const TEXTO_SONDA: Record<Sonda["estado"], { t: string; d: string; ok: boolean }> = {
-  en_linea: { t: "Servidor Termux en línea", d: "La API respondió /api/health.", ok: true },
-  tunel_caido: { t: "Servidor Termux apagado", d: "El servidor respondió, pero se reportó fuera de línea.", ok: false },
+  en_linea: { t: "Conectado al servidor · En línea", d: "La API respondió /api/health.", ok: true },
+  tunel_caido: { t: "Sin conexión al servidor", d: "El servidor respondió, pero se reportó fuera de línea.", ok: false },
   error_http: { t: "Con error", d: "Hubo respuesta, pero con error.", ok: false },
   sin_respuesta: {
-    t: "Servidor Termux apagado",
+    t: "Sin conexión al servidor",
     d: "No llegó respuesta de /api/health: el servidor está apagado o no permite este origen (RMV_CORS_ORIGINS).",
     ok: false,
   },

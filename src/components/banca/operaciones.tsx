@@ -115,14 +115,14 @@ export function Spei() {
     const mov = registrar({
       tipo: "SPEI",
       descripcion: `SPEI local a ${banco ?? "CLABE"} ····${clabe.slice(-4)}`,
-      detalle: `${concepto || "Sin concepto"} · DEMO / SIN CONEXIÓN A API · el dinero no se mueve`,
+      detalle: `${concepto || "Sin concepto"} · Modo local · Sin conexión a API · el dinero no se mueve`,
       monto: -m,
     });
     setClabe("");
     setMonto("");
     setConcepto("");
     await popupRegistrada(
-      [...filas, ["Modo", "DEMO / SIN CONEXIÓN A API"], ["Dinero", "No se envió"]],
+      [...filas, ["Modo", "Modo local · Sin conexión a API"], ["Dinero", "No se envió"]],
       mov.folio,
       "Registro local · el dinero no se mueve",
     );
@@ -135,7 +135,7 @@ export function Spei() {
           icon={<Send />}
           sub={
             modoSinApi()
-              ? "DEMO / SIN CONEXIÓN A API. Se registra la orden en este navegador. El dinero no se mueve."
+              ? "Modo local · Sin conexión a API. Se registra la orden en este navegador. El dinero no se mueve."
               : "Registra una orden SPEI pendiente. SPEI_AUTO_EXECUTE está apagado: no se envía sola."
           }
         >

@@ -56,9 +56,9 @@ export function Servidor() {
 /** Explicación cuando la conexión está apagada (estado por defecto, p. ej. en GitHub Pages). */
 function textoSalud(s: Sonda | null): string {
   if (!s) return "Comprobando /api/health…";
-  if (s.estado === "en_linea") return `Servidor Termux en línea${s.ms != null ? ` · ${s.ms} ms` : ""}`;
-  if (s.estado === "apagado") return "Conexión apagada en este navegador";
-  return "Servidor Termux apagado o sin respuesta";
+  if (s.estado === "en_linea") return `Conectado al servidor · En línea${s.ms != null ? ` · ${s.ms} ms` : ""}`;
+  if (s.estado === "apagado") return "Modo local · Sin conexión a API";
+  return "Sin conexión al servidor";
 }
 
 function ServidorApagado({ onActivar }: { onActivar: () => void }) {
@@ -86,7 +86,7 @@ function ServidorApagado({ onActivar }: { onActivar: () => void }) {
         </div>
         <div className="flex flex-col gap-3 text-sm text-fg-muted" data-testid="api-explicacion">
           <p>
-            La Banca de esta página funciona en <b className="text-fg">DEMO / SIN CONEXIÓN A API</b>: SPEI, pagos, recargas y
+            La Banca de esta página funciona en <b className="text-fg">Modo local · Sin conexión a API</b>: SPEI, pagos, recargas y
             solicitudes de tarjeta se guardan solo en este navegador (con su folio en «Movimientos»). El dinero no se mueve
             y SPEI_AUTO_EXECUTE permanece apagado.
           </p>
@@ -202,7 +202,7 @@ function ServidorActivo({ onApagar }: { onApagar: () => void }) {
             )}
           >
             {estado === "ok" ? <span className="dot-online" /> : null}
-            {estado === "ok" ? "Servidor Termux en línea" : estado === "probando" ? "Probando /api/health…" : "Servidor Termux apagado"}
+            {estado === "ok" ? "Conectado al servidor · En línea" : estado === "probando" ? "Probando /api/health…" : "Sin conexión al servidor"}
           </span>
         </div>
         <form
@@ -254,7 +254,7 @@ function ServidorActivo({ onApagar }: { onApagar: () => void }) {
           </dl>
         ) : estado === "local" ? (
           <p className="mt-3 text-sm text-fg-muted">
-            Servidor Termux apagado o sin respuesta en <span className="font-mono">{urlApi()}</span>. Revisa que la API
+            Sin conexión al servidor en <span className="font-mono">{urlApi()}</span>. Revisa que la API
             esté encendida en Termux y que permita este origen
             (<span className="font-mono">RMV_CORS_ORIGINS</span>).
             Las demás pestañas siguen funcionando en modo local.

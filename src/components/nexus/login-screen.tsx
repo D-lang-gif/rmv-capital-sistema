@@ -100,7 +100,7 @@ export function LoginScreen() {
             <span className="dot-online" aria-hidden="true" /> {MARCA}
           </p>
           <p className="mt-3 max-w-sm text-xs leading-relaxed text-fg-muted">
-            Acceso con el usuario del portal. Sin API conectada, la Banca opera en DEMO / SIN CONEXIÓN A API y no mueve
+            Acceso con el usuario del portal. Sin API conectada, la Banca opera en modo local y no mueve
             dinero.
           </p>
         </div>

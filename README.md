@@ -11,7 +11,7 @@ Versión actual del portal: **12.0.0**. Hay dos builds:
 - `npm run dev` / `npm run build` → app web moderna (`dist/`, base `/`) para desarrollo local y Grok Build.
 - `npm run build:pages` → sitio estático de GitHub Pages (`sitio/`, base `/rmv-capital-sistema/`).
 
-Sin API conectada, la Banca muestra **DEMO / SIN CONEXIÓN A API**. SPEI no se ejecuta solo (`auto_execute` / `SPEI_AUTO_EXECUTE` permanece apagado).
+Sin API conectada, la Banca muestra **Modo local · Sin conexión a API**. Si `/api/health` responde, muestra **Conectado al servidor**. SPEI no se ejecuta solo (`auto_execute` / `SPEI_AUTO_EXECUTE` permanece apagado).
 
 1. **Tesorería Bitcoin**: Mesa (precio BTC, altura de bloque, comisiones y gráfica de 30 días en vivo), Libro, Anotaciones, Explorador, Observatorio e Identidad.
 2. **Banca** (Banca Soberana v4.0): Dashboard, SPEI, Tarjetas, Pagos, Recargas, Token, Certificados, Usuarios, Pasarela y Servidor. Los afiliados tienen su propio menú (`#/afiliado`) con Status, Operaciones, Envíos, Pagos y Token digital.
