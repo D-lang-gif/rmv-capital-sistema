@@ -1,5 +1,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeftRight, CheckCircle2, Clock, FileUp, Inbox, KeyRound, ListChecks, RefreshCw, Save, Send, Settings2, Sigma } from "lucide-react";
+import { ArrowLeftRight, CheckCircle2, Clock, FileCode2, FileUp, Inbox, KeyRound, Link2, ListChecks, RefreshCw, Save, Send, Settings2, ShieldCheck, Sigma, Trash2 } from "lucide-react";
+import { tokenApi } from "@/lib/banca/api";
+import { eliminarMultiClabe, listarComprobantesCep, listarMultiClabe, registrarMultiClabe, validarCepXml, type ComprobanteCep, type MultiClabeItem } from "@/lib/banca/cep";
 import { fmtFecha, fmtMXN } from "@/lib/banca/formato";
 import { popupAviso } from "@/lib/banca/popup";
 import { mensajeError } from "@/lib/banca/usuarios";
@@ -243,6 +245,293 @@ export function StpSpei() {
           </div>
         )}
       </Card>
+
+      <ValidadorCepMultiClabe />
     </div>
   );
 }
+
+function ValidadorCepMultiClabe() {
+  const token = tokenApi();
+  const [clabes, setClabes] = useState<MultiClabeItem[]>([]);
+  const [comprobantes, setComprobantes] = useState<ComprobanteCep[]>([]);
+  const [cargandoCep, setCargandoCep] = useState(false);
+  const [busyCep, setBusyCep] = useState(false);
+  const [errCep, setErrCep] = useState<string | null>(null);
+
+  const [clabeInput, setClabeInput] = useState("");
+  const [cuentaRmvInput, setCuentaRmvInput] = useState("");
+  const [aliasInput, setAliasInput] = useState("");
+
+  const [xmlInput, setXmlInput] = useState("");
+  const [resultadoXml, setResultadoXml] = useState<ComprobanteCep | null>(null);
+  const [errorXml, setErrorXml] = useState<string | null>(null);
+
+  const clabeOk = clabeValida(clabeInput);
+  const instDetectada = useMemo(() => {
+    const clave = institucionDeClabe(clabeInput);
+    return clave ? INSTITUCIONES.find((i) => i.clave === clave) ?? null : null;
+  }, [clabeInput]);
+
+  const cargarCep = useCallback(async () => {
+    const t = tokenApi();
+    if (!t) return;
+    setCargandoCep(true);
+    setErrCep(null);
+    try {
+      const [mc, cp] = await Promise.all([listarMultiClabe(t), listarComprobantesCep(t)]);
+      setClabes(mc.items);
+      setComprobantes(cp.items);
+    } catch (e) {
+      setErrCep(mensajeError(e));
+    } finally {
+      setCargandoCep(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void cargarCep();
+  }, [cargarCep]);
+
+  async function vincularClabe(e: FormEvent) {
+    e.preventDefault();
+    const t = tokenApi();
+    if (!t) { void popupAviso("Multi-CLABE", "Conecta tu servidor en Banca → Servidor.", "warning"); return; }
+    if (!clabeOk) { void popupAviso("Multi-CLABE", "La CLABE de 18 dígitos no es válida.", "warning"); return; }
+    if (!cuentaRmvInput.trim()) { void popupAviso("Multi-CLABE", "Ingresa el número de cuenta RMV.", "warning"); return; }
+    setBusyCep(true);
+    try {
+      await registrarMultiClabe(t, {
+        clabe: clabeInput,
+        cuenta_rmv: cuentaRmvInput.trim(),
+        alias: aliasInput.trim() || undefined,
+      });
+      setClabeInput("");
+      setAliasInput("");
+      await cargarCep();
+      void popupAviso("Multi-CLABE", "CLABE vinculada y cifrada correctamente.", "info");
+    } catch (e) {
+      void popupAviso("Multi-CLABE", mensajeError(e), "error");
+    } finally {
+      setBusyCep(false);
+    }
+  }
+
+  async function borrarClabe(id: number) {
+    const t = tokenApi();
+    if (!t) return;
+    setBusyCep(true);
+    try {
+      await eliminarMultiClabe(t, id);
+      await cargarCep();
+    } catch (e) {
+      void popupAviso("Multi-CLABE", mensajeError(e), "error");
+    } finally {
+      setBusyCep(false);
+    }
+  }
+
+  async function cargarArchivoXml(file?: File) {
+    if (!file) return;
+    const text = await file.text();
+    setXmlInput(text);
+    setErrorXml(null);
+  }
+
+  async function validarXml(e: FormEvent) {
+    e.preventDefault();
+    const t = tokenApi();
+    if (!t) { void popupAviso("CEP XML", "Conecta tu servidor en Banca → Servidor.", "warning"); return; }
+    if (!xmlInput.trim()) { void popupAviso("CEP XML", "Pega o selecciona un archivo XML del CEP.", "warning"); return; }
+    setBusyCep(true);
+    setErrorXml(null);
+    setResultadoXml(null);
+    try {
+      const res = await validarCepXml(t, xmlInput.trim());
+      setResultadoXml(res.comprobante);
+      setXmlInput("");
+      await cargarCep();
+    } catch (e) {
+      setErrorXml(mensajeError(e));
+    } finally {
+      setBusyCep(false);
+    }
+  }
+
+  return (
+    <Card>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <Titulo icon={<ShieldCheck />} sub="Vinculación cifrada de CLABEs (ASP Integra, Arcus, Afirme, Banorte, BBVA, STP) y reflejo automático por comprobante XML CEP">
+          Validador XML CEP y Multi-CLABE
+        </Titulo>
+        <button type="button" onClick={() => void cargarCep()} disabled={cargandoCep || !token} className="rounded-lg border border-border p-2 text-fg-muted hover:text-fg disabled:opacity-40" aria-label="Actualizar CEP">
+          <RefreshCw className="size-4" />
+        </button>
+      </div>
+
+      {!token && (
+        <p className="mb-4 text-sm text-fg-muted">
+          Conecta tu servidor en <span className="font-semibold text-fg">Banca → Servidor</span> para administrar Multi-CLABE y validar comprobantes XML CEP.
+        </p>
+      )}
+      {errCep && <p className="mb-4 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">{errCep}</p>}
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="space-y-4">
+          <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-fg-muted uppercase">
+            <Link2 className="size-3.5 text-accent" /> Registro Multi-CLABE
+          </p>
+          <form onSubmit={vincularClabe} className="grid gap-3 sm:grid-cols-2">
+            <Campo
+              label="CLABE (18 dígitos)"
+              htmlFor="cep-clabe"
+              hint={
+                clabeInput.length === 18
+                  ? clabeOk
+                    ? <span className="text-accent">{instDetectada ? `Válida · ${instDetectada.clave} ${instDetectada.nombre}` : "CLABE válida"}</span>
+                    : <span className="text-red-400">Dígito verificador incorrecto</span>
+                  : `${clabeInput.length}/18 dígitos`
+              }
+            >
+              <input
+                id="cep-clabe"
+                inputMode="numeric"
+                className={cn(inputCls, "font-mono")}
+                value={clabeInput}
+                onChange={(e) => setClabeInput(e.target.value.replace(/\D/g, "").slice(0, 18))}
+              />
+            </Campo>
+            <Campo label="Cuenta RMV destino" htmlFor="cep-cuenta-rmv">
+              <input
+                id="cep-cuenta-rmv"
+                placeholder="Número de cuenta RMV"
+                className={cn(inputCls, "font-mono")}
+                value={cuentaRmvInput}
+                onChange={(e) => setCuentaRmvInput(e.target.value)}
+              />
+            </Campo>
+            <Campo label="Alias (opcional)" htmlFor="cep-alias" className="sm:col-span-2">
+              <input
+                id="cep-alias"
+                maxLength={60}
+                placeholder="Ej. ASP Integra Principal"
+                className={inputCls}
+                value={aliasInput}
+                onChange={(e) => setAliasInput(e.target.value)}
+              />
+            </Campo>
+            <div className="sm:col-span-2">
+              <BotonShimmer type="submit" disabled={busyCep || !token || !clabeOk || !cuentaRmvInput.trim()}>
+                <Link2 /> Vincular CLABE
+              </BotonShimmer>
+            </div>
+          </form>
+
+          {cargandoCep ? (
+            <p className="text-xs text-fg-muted">Cargando CLABEs…</p>
+          ) : clabes.length === 0 ? (
+            <p className="text-xs text-fg-muted">Sin CLABEs vinculadas todavía.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="text-[11px] tracking-wide text-fg-muted uppercase">
+                  <tr><th className="py-1.5 pr-2">Institución</th><th className="pr-2">CLABE</th><th className="pr-2">Cuenta RMV</th><th className="pr-2">Alias</th><th /></tr>
+                </thead>
+                <tbody>
+                  {clabes.map((c) => (
+                    <tr key={c.id} className="border-t border-border">
+                      <td className="py-1.5 pr-2 font-medium">{c.institucion_nombre}<div className="font-mono text-[10px] text-fg-muted">{c.institucion_clave}</div></td>
+                      <td className="pr-2 font-mono">{c.clabe_mascara}</td>
+                      <td className="pr-2 font-mono">{c.cuenta_rmv}</td>
+                      <td className="pr-2 text-fg-muted">{c.alias || "—"}</td>
+                      <td className="py-1.5 text-right">
+                        <button type="button" disabled={busyCep} onClick={() => void borrarClabe(c.id)} className="rounded p-1 text-fg-muted hover:text-red-400 disabled:opacity-40" aria-label="Eliminar CLABE">
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-fg-muted uppercase">
+              <FileCode2 className="size-3.5 text-accent" /> Validar comprobante XML CEP
+            </p>
+            <label className="flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 text-xs text-fg-muted hover:text-fg">
+              <FileUp className="size-3.5" /> Cargar .xml
+              <input type="file" accept=".xml,text/xml,application/xml" className="hidden" onChange={(e) => { void cargarArchivoXml(e.target.files?.[0]); e.target.value = ""; }} />
+            </label>
+          </div>
+
+          <form onSubmit={validarXml} className="space-y-3">
+            <textarea
+              rows={5}
+              placeholder="Pega aquí el contenido del archivo XML del CEP de Banxico…"
+              className={cn(inputCls, "h-auto py-2 font-mono text-xs")}
+              value={xmlInput}
+              onChange={(e) => setXmlInput(e.target.value)}
+            />
+            <BotonShimmer type="submit" disabled={busyCep || !token || !xmlInput.trim()}>
+              <CheckCircle2 /> Validar CEP y reflejar saldo
+            </BotonShimmer>
+          </form>
+
+          {errorXml && (
+            <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">{errorXml}</div>
+          )}
+
+          {resultadoXml && (
+            <div className="space-y-1.5 rounded-lg border border-[rgba(0,212,170,0.35)] bg-[rgba(0,212,170,0.08)] p-3 text-xs">
+              <p className="font-semibold text-accent">Comprobante CEP validado y saldo reflejado</p>
+              <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+                <div><span className="text-fg-muted">Clave de rastreo:</span> <span className="font-mono">{resultadoXml.clave_rastreo}</span></div>
+                <div><span className="text-fg-muted">Monto:</span> <span className="font-semibold tabular-nums">{fmtMXN(Number(resultadoXml.monto))}</span></div>
+                <div><span className="text-fg-muted">Emisor:</span> {resultadoXml.institucion_emisora}</div>
+                <div><span className="text-fg-muted">Receptor:</span> {resultadoXml.institucion_receptora}</div>
+                <div><span className="text-fg-muted">Cuenta acreditada:</span> <span className="font-mono">{resultadoXml.cuenta_rmv_acreditada}</span></div>
+                {resultadoXml.nuevo_saldo !== undefined && (
+                  <div><span className="text-fg-muted">Nuevo saldo:</span> <span className="font-semibold tabular-nums text-accent">{fmtMXN(Number(resultadoXml.nuevo_saldo))}</span></div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {comprobantes.length > 0 && (
+        <div className="mt-6 border-t border-border pt-4">
+          <p className="mb-2 text-xs font-semibold tracking-wide text-fg-muted uppercase">Comprobantes CEP validados recientes</p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="text-[11px] tracking-wide text-fg-muted uppercase">
+                <tr><th className="py-1.5 pr-3">Fecha</th><th className="pr-3">Clave de rastreo</th><th className="pr-3">Emisor → Receptor</th><th className="pr-3">Monto</th><th className="pr-3">Cuenta RMV</th><th>Estado</th></tr>
+              </thead>
+              <tbody>
+                {comprobantes.map((cp) => (
+                  <tr key={cp.id} className="border-t border-border">
+                    <td className="py-1.5 pr-3 text-fg-muted">{cp.fecha_operacion || fmtFecha(cp.creado_en)}</td>
+                    <td className="pr-3 font-mono">{cp.clave_rastreo}</td>
+                    <td className="pr-3">{cp.institucion_emisora} → {cp.institucion_receptora}</td>
+                    <td className="pr-3 font-medium tabular-nums">{fmtMXN(Number(cp.monto))}</td>
+                    <td className="pr-3 font-mono">{cp.cuenta_rmv_acreditada}</td>
+                    <td>
+                      <span className="rounded-md bg-[rgba(0,212,170,0.15)] px-2 py-0.5 text-[11px] font-semibold text-accent">
+                        {cp.reflejado ? "REFLEJADO" : "VALIDADO"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+

@@ -26,6 +26,7 @@ export const INSTITUCIONES: Array<{ clave: string; nombre: string }> = [
   { clave: "40036", nombre: "INBURSA" },
   { clave: "40044", nombre: "SCOTIABANK" },
   { clave: "40058", nombre: "BANREGIO" },
+  { clave: "40062", nombre: "AFIRME" },
   { clave: "40072", nombre: "BANORTE" },
   { clave: "40127", nombre: "AZTECA" },
   { clave: "40137", nombre: "BANCOPPEL" },
@@ -34,6 +35,8 @@ export const INSTITUCIONES: Array<{ clave: string; nombre: string }> = [
   { clave: "40166", nombre: "BANCO DEL BIENESTAR" },
   { clave: "90638", nombre: "NU MEXICO" },
   { clave: "90646", nombre: "STP" },
+  { clave: "90659", nombre: "ASP INTEGRA OPCIONES" },
+  { clave: "90706", nombre: "ARCUS" },
   { clave: "90722", nombre: "MERCADO PAGO W" },
 ];
 
