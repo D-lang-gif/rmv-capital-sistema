@@ -171,49 +171,14 @@ export async function listarOrdenes(): Promise<OrdenStp[]> {
   return s.docs.map((d) => d.data() as OrdenStp);
 }
 
-const CLAVE_TOKEN_RELAY = "rmv-stp-relay-token";
-
-/** Token del relay: solo en este navegador, nunca en Firestore ni en el repositorio. */
-export function tokenRelay(): string {
-  try {
-    return sessionStorage.getItem(CLAVE_TOKEN_RELAY) || localStorage.getItem(CLAVE_TOKEN_RELAY) || "";
-  } catch {
-    return "";
-  }
-}
-
-export function guardarTokenRelay(token: string, recordar = false) {
-  const v = token.trim();
-  try {
-    sessionStorage.removeItem(CLAVE_TOKEN_RELAY);
-    localStorage.removeItem(CLAVE_TOKEN_RELAY);
-    if (!v) return;
-    sessionStorage.setItem(CLAVE_TOKEN_RELAY, v);
-    if (recordar) localStorage.setItem(CLAVE_TOKEN_RELAY, v);
-  } catch {
-    /* sin almacenamiento */
-  }
-}
-
 /** POST al relay; guarda id y estado devueltos. */
 export async function enviarAStp(relay: string, o: OrdenStp): Promise<OrdenStp> {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { estado, stp_id, respuesta, creado_at, enviado_at, cadenaOriginal: _c, ...payload } = o;
   let cuerpo: Record<string, unknown> = {};
   let nuevoEstado = "ERROR_ENVIO";
-  const tok = tokenRelay();
-  if (tok.length < 24) {
-    cuerpo = { error: "Falta el token del relay (STP_RELAY_TOKEN)." };
-    const act = { estado: "ERROR_ENVIO", stp_id: null, respuesta: JSON.stringify(cuerpo), enviado_at: ahora() };
-    await conTiempo(setDoc(doc(colOrdenes(), o.claveRastreo), act, { merge: true }));
-    return { ...o, ...act };
-  }
   try {
-    const res = await fetch(`${relay}/stp/registraOrden`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}` },
-      body: JSON.stringify(payload),
-    });
+    const res = await fetch(`${relay}/stp/registraOrden`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     cuerpo = await res.json().catch(() => ({}));
     if (res.ok) nuevoEstado = String(cuerpo.estado ?? "ENVIADA");
   } catch (e) {

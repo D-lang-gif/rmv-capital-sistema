@@ -19,9 +19,9 @@ function tabla(filas: Array<[string, string]>, folio?: string) {
   return `<div class="rmv-det">${det}${fol}</div>`;
 }
 
-export async function popupRegistrada(filas: Array<[string, string]>, folio: string, titulo = "Operación registrada en el sistema") {
+export async function popupRegistrada(filas: Array<[string, string]>, folio: string) {
   const Swal = await swal();
-  return Swal.fire({ ...base, icon: "success", title: titulo, html: tabla(filas, folio) });
+  return Swal.fire({ ...base, icon: "success", title: "Operación registrada en el sistema", html: tabla(filas, folio) });
 }
 
 export async function popupConfirmar(titulo: string, filas: Array<[string, string]>): Promise<boolean> {

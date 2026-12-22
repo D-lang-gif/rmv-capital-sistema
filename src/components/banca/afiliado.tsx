@@ -17,7 +17,6 @@ import {
   MENSAJE_ORDEN,
   afiliadoApi,
   tokenAfiliado,
-  type CuentaAfiliado,
   type OperacionAfiliado,
   type StatusAfiliado,
   type TokenAfiliado,
@@ -273,7 +272,7 @@ function StatusVista({
   errorApi: string | null;
 }) {
   const saldo = conApi ? aNumero(status?.saldo_libro) : cuentasNube.reduce((s, c) => s + (c.saldo || 0), 0);
-  const cuentasApi = listaDe<CuentaAfiliado>(status?.cuentas, ["cuentas"]);
+  const cuentasApi = listaDe(status?.cuentas, ["cuentas"]);
   const activa = String(estado).toLowerCase() === "activa" || String(estado).includes("activa");
   return (
     <div className="flex flex-col gap-5">

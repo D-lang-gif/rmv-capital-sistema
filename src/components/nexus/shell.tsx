@@ -32,9 +32,6 @@ import { ApyFastView } from "@/components/apy/apy-fast";
 import { EscritorioView } from "@/components/escritorio/escritorio";
 import type { NexusView } from "@/lib/nexus/types";
 import { useRutaHash } from "@/lib/rutas";
-import { ETIQUETA_CONECTADO, ETIQUETA_SIN_API, ETIQUETA_SIN_SERVIDOR, modoSinApi } from "@/lib/banca/modo";
-import { apiActiva, sondearSalud } from "@/lib/banca/api";
-import { AvisoDemo } from "@/components/banca/aviso-demo";
 import { ExplorerView } from "./explorer";
 import { IdentityView } from "./identity";
 import { JournalView } from "./journal";
@@ -48,20 +45,18 @@ import { OverviewView } from "./overview";
 import { WalletsView } from "./wallets";
 import { WhalesView } from "./whales";
 
-const NAV: Array<{ id: NexusView; label: string; icon: typeof LayoutDashboard; grupo: string }> = [
-  { id: "escritorio", label: "Escritorio", icon: MonitorSmartphone, grupo: "Principal" },
-  { id: "banca", label: "Banca", icon: Landmark, grupo: "Principal" },
-  { id: "overview", label: "Mesa", icon: LayoutDashboard, grupo: "Tesorería" },
-  { id: "wallets", label: "Libro", icon: Wallet, grupo: "Tesorería" },
-  { id: "journal", label: "Anotaciones", icon: BookOpen, grupo: "Tesorería" },
-  { id: "explorer", label: "Explorador", icon: Search, grupo: "Tesorería" },
-  { id: "whales", label: "Observatorio", icon: Waves, grupo: "Tesorería" },
-  { id: "identity", label: "Identidad", icon: Fingerprint, grupo: "Tesorería" },
-  { id: "apy", label: "APY Fast", icon: Zap, grupo: "Herramientas" },
-  { id: "testimonio", label: "Testimonio", icon: ScrollText, grupo: "Herramientas" },
+const NAV: Array<{ id: NexusView; label: string; icon: typeof LayoutDashboard }> = [
+  { id: "escritorio", label: "Escritorio", icon: MonitorSmartphone },
+  { id: "overview", label: "Mesa", icon: LayoutDashboard },
+  { id: "wallets", label: "Libro", icon: Wallet },
+  { id: "journal", label: "Anotaciones", icon: BookOpen },
+  { id: "explorer", label: "Explorador", icon: Search },
+  { id: "whales", label: "Observatorio", icon: Waves },
+  { id: "identity", label: "Identidad", icon: Fingerprint },
+  { id: "banca", label: "Banca", icon: Landmark },
+  { id: "apy", label: "APY Fast", icon: Zap },
+  { id: "testimonio", label: "Testimonio", icon: ScrollText },
 ];
-
-const MOVIL: NexusView[] = ["escritorio", "banca", "overview", "apy"];
 
 function etiquetaVista(view: NexusView): string {
   return NAV.find((n) => n.id === view)?.label || view;
@@ -155,40 +150,19 @@ function NexusShell() {
   useRutaHash();
   const [menu, setMenu] = useState(false);
   const [clock, setClock] = useState(() => new Date());
-  const [apiTxt, setApiTxt] = useState(ETIQUETA_SIN_API);
 
   useEffect(() => {
     const id = window.setInterval(() => setClock(new Date()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
-  useEffect(() => {
-    const sync = () => {
-      if (!apiActiva()) {
-        setApiTxt(ETIQUETA_SIN_API);
-        return;
-      }
-      void sondearSalud().then((s) => {
-        setApiTxt(s.estado === "en_linea" ? ETIQUETA_CONECTADO : ETIQUETA_SIN_SERVIDOR);
-      });
-    };
-    sync();
-    window.addEventListener("storage", sync);
-    const id = window.setInterval(sync, 8000);
-    return () => {
-      window.removeEventListener("storage", sync);
-      window.clearInterval(id);
-    };
-  }, [view]);
-
   const snap = network.data;
   const online = snap?.online ?? false;
-  const sinApi = modoSinApi();
 
   return (
     <div className="flex min-h-dvh flex-col text-fg">
       <div className="h-px bg-gradient-to-r from-[#00d4aa] to-[#00a3e0] opacity-70" />
-      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-bg-elevated/90 px-3 py-3 backdrop-blur-md sm:px-5">
+      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-bg-elevated/80 px-3 py-3 backdrop-blur-md sm:px-5">
         <Button
           type="button"
           variant="ghost"
@@ -201,21 +175,32 @@ function NexusShell() {
         </Button>
         <img src={LOGO_ESCUDO} alt="RMV" width={36} height={36} className="size-9 rounded-md border border-[#e0b15c]/40" />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-baseline gap-2">
-            <span className="text-gradient text-lg leading-none font-extrabold tracking-tight">RMV Capital</span>
-            <span className="hidden font-mono text-[10px] text-fg-subtle sm:inline">v{VERSION}</span>
+          <div className="flex items-baseline gap-2">
+            <span className="text-gradient text-lg leading-none font-extrabold tracking-tight">
+              RMV Capital
+            </span>
+            <span className="flex items-center gap-1.5 text-[11px] text-fg-muted">
+              <span className="dot-online" aria-hidden="true" />
+              Online
+            </span>
+            <span className="hidden font-mono text-[10px] text-fg-subtle sm:inline">
+              v{VERSION}
+            </span>
           </div>
-          <p className="truncate text-[11px] text-fg-muted">{MARCA}</p>
+          <p className="truncate text-[11px] text-fg-muted">
+            {MARCA}
+          </p>
         </div>
         <div className="hidden items-center gap-3 md:flex">
           <div className="text-right">
-            <div className="font-mono text-sm tabular text-bitcoin">{formatUsd(snap?.usd ?? null)}</div>
-            <div className="font-mono text-[11px] text-fg-subtle tabular">blk {formatHeight(snap?.height ?? null)}</div>
+            <div className="font-mono text-sm tabular text-bitcoin">
+              {formatUsd(snap?.usd ?? null)}
+            </div>
+            <div className="font-mono text-[11px] text-fg-subtle tabular">
+              blk {formatHeight(snap?.height ?? null)}
+            </div>
           </div>
         </div>
-        <Badge variant={sinApi ? "warning" : "success"} className="hidden max-w-[14rem] truncate sm:inline-flex">
-          {apiTxt}
-        </Badge>
         <Button type="button" variant="ghost" size="sm" onClick={logout} className="hidden sm:inline-flex">
           <LogOut />
           Salir
@@ -223,13 +208,39 @@ function NexusShell() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <nav className="hidden w-60 shrink-0 flex-col border-r border-border bg-bg-elevated/60 p-3 lg:flex">
-          <NavList view={view} onSelect={(id) => setView(id)} />
+        <nav className="hidden w-56 shrink-0 flex-col border-r border-border bg-bg-elevated/60 p-3 lg:flex">
+          <p className="px-2 pb-2 text-[10px] tracking-[0.18em] text-fg-subtle uppercase">
+            Navegación
+          </p>
+          <NavList
+            view={view}
+            onSelect={(id) => setView(id)}
+          />
         </nav>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <main className="min-h-0 flex-1 overflow-y-auto px-4 py-5 pb-24 sm:px-6 lg:pb-5">
-            {sinApi ? <AvisoDemo className="mb-4" /> : null}
+          <div className="flex gap-1 overflow-x-auto border-b border-border px-2 py-2 lg:hidden">
+            {NAV.map((item) => {
+              const active = item.id === view;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setView(item.id)}
+                  className={`flex h-10 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm ${
+                    active
+                      ? "bg-surface-2 text-fg"
+                      : "text-fg-muted hover:text-fg"
+                  }`}
+                >
+                  <item.icon className="size-4" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <main className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
             <ErrorPantalla vista={etiquetaVista(view)} compacto onSalir={logout}>
               <ViewBody view={view} />
             </ErrorPantalla>
@@ -243,32 +254,10 @@ function NexusShell() {
         ) : null}
       </div>
 
-      <nav
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-border bg-bg-elevated/95 px-1 py-1 backdrop-blur-md lg:hidden"
-        aria-label="Navegación principal"
-      >
-        {MOVIL.map((id) => {
-          const item = NAV.find((n) => n.id === id)!;
-          const active = item.id === view;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setView(item.id)}
-              className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-md text-[11px] ${
-                active ? "text-accent" : "text-fg-muted"
-              }`}
-            >
-              <item.icon className="size-4" />
-              {item.label}
-            </button>
-          );
-        })}
-      </nav>
-
-      <footer className="hidden items-center gap-3 border-t border-border bg-bg-elevated/80 px-4 py-2 text-[11px] lg:flex">
-        <Badge variant={online ? "success" : "danger"}>{online ? "Bitcoin mainnet en línea" : "Bitcoin sin datos"}</Badge>
-        <Badge variant={sinApi ? "warning" : "success"}>{apiTxt}</Badge>
+      <footer className="flex items-center gap-3 border-t border-border bg-bg-elevated/80 px-4 py-2 text-[11px]">
+        <Badge variant={online ? "success" : "danger"}>
+          {online ? "Mainnet en línea" : "Modo local"}
+        </Badge>
         <span className="hidden text-fg-muted sm:inline">{CREDENCIAL.usuario}</span>
         <span className="ml-auto font-mono tabular text-fg-subtle">
           {clock.toLocaleTimeString("es-MX", { hour12: false })}
@@ -312,34 +301,28 @@ function NavList({
   view: NexusView;
   onSelect: (id: NexusView) => void;
 }) {
-  const grupos = [...new Set(NAV.map((n) => n.grupo))];
   return (
-    <div className="flex flex-col gap-4">
-      {grupos.map((grupo) => (
-        <div key={grupo}>
-          <p className="px-2 pb-2 text-[10px] tracking-[0.18em] text-fg-subtle uppercase">{grupo}</p>
-          <ul className="flex flex-col gap-1">
-            {NAV.filter((n) => n.grupo === grupo).map((item) => {
-              const active = item.id === view;
-              return (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => onSelect(item.id)}
-                    className={`flex h-11 w-full items-center gap-2 rounded-md px-3 text-sm ${
-                      active ? "bg-surface-2 text-fg" : "text-fg-muted hover:bg-surface hover:text-fg"
-                    }`}
-                  >
-                    <item.icon className="size-4" />
-                    {item.label}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
-    </div>
+    <ul className="flex flex-col gap-1">
+      {NAV.map((item) => {
+        const active = item.id === view;
+        return (
+          <li key={item.id}>
+            <button
+              type="button"
+              onClick={() => onSelect(item.id)}
+              className={`flex h-11 w-full items-center gap-2 rounded-md px-3 text-sm ${
+                active
+                  ? "bg-surface-2 text-fg"
+                  : "text-fg-muted hover:bg-surface hover:text-fg"
+              }`}
+            >
+              <item.icon className="size-4" />
+              {item.label}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

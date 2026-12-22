@@ -16,21 +16,15 @@ export function Dashboard() {
   return (
     <div className="flex flex-col gap-5">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat
-          icon={<Wallet />}
-          label="Saldo Total MXN"
-          valor={fmtMXN(saldo)}
-          sub={apiActiva() ? "Libro local / API" : "Modo local · Sin conexión a API"}
-          testid="saldo-mxn"
-        />
+        <Stat icon={<Wallet />} label="Saldo Total MXN" valor={fmtMXN(saldo)} sub="Pesos mexicanos" testid="saldo-mxn" />
         <Stat
           icon={<Bitcoin />}
           label="BTC"
           valor={fmtCripto(SALDOS.btc)}
-          sub={btcMxn ? `≈ ${fmtMXN(SALDOS.btc * btcMxn)} (precio en vivo)` : "Modo local · Sin conexión a API"}
+          sub={btcMxn ? `≈ ${fmtMXN(SALDOS.btc * btcMxn)} (precio en vivo)` : "Bitcoin"}
           tono="text-bitcoin"
         />
-        <Stat icon={<Coins />} label="ETC" valor={fmtCripto(SALDOS.etc)} sub="Modo local · Sin conexión a API" tono="text-[#3ab83a]" />
+        <Stat icon={<Coins />} label="ETC" valor={fmtCripto(SALDOS.etc)} sub="Ethereum Classic" tono="text-[#3ab83a]" />
         <button
           type="button"
           className="text-left"
@@ -82,7 +76,7 @@ function Stat({
       >
         {valor}
       </div>
-      <div className="mt-1 text-xs leading-relaxed text-fg-subtle">{sub}</div>
+      <div className="mt-1 truncate text-xs text-fg-subtle">{sub}</div>
     </Card>
   );
 }

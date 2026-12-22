@@ -1,15 +1,15 @@
 /**
  * Cliente API para Multi-CLABE / Tarjeta 16 y validación de comprobantes XML CEP de Banxico.
  */
-import { urlApi, tokenApi, API_POR_DEFECTO } from "@/lib/banca/api";
+import { urlApi, tokenApi, URL_RELE_FIJO } from "@/lib/banca/api";
 
 export function urlCepApi(): string {
   try {
     const u = urlApi();
-    if (!u || /\.trycloudflare\.com($|\/)/i.test(u)) return API_POR_DEFECTO;
+    if (!u || /\.trycloudflare\.com($|\/)/i.test(u)) return URL_RELE_FIJO;
     return u;
   } catch {
-    return API_POR_DEFECTO;
+    return URL_RELE_FIJO;
   }
 }
 
