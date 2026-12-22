@@ -99,6 +99,10 @@ export function LoginScreen() {
           <p className="mt-2 flex items-center gap-2 text-xs tracking-[0.2em] text-fg-subtle uppercase">
             <span className="dot-online" aria-hidden="true" /> {MARCA}
           </p>
+          <p className="mt-3 max-w-sm text-xs leading-relaxed text-fg-muted">
+            Acceso con el usuario del portal. Sin API conectada, la Banca opera en DEMO / SIN CONEXIÓN A API y no mueve
+            dinero.
+          </p>
         </div>
 
         <form onSubmit={onSubmit} className="glass rounded-2xl p-5" autoComplete="on">

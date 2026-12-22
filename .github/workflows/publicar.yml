@@ -1,4 +1,4 @@
-# Construye el sitio estático (npm run build → sitio/) y lo publica en la rama gh-pages (GitHub Pages).
+# Construye el sitio estático (npm run build:pages → sitio/) y lo publica en la rama gh-pages (GitHub Pages).
 name: Publicar sitio en GitHub Pages
 on:
   push:
@@ -22,7 +22,7 @@ jobs:
       - name: Construir sitio estático
         run: |
           set -euo pipefail
-          npm run build
+          npm run build:pages
           test -f sitio/index.html && test -f sitio/404.html
           touch sitio/.nojekyll
           # Seguridad: no publicar archivos privados ni binarios por error

@@ -67,9 +67,14 @@
 
   html,
   body,
+  #raiz,
   #app {
     min-height: 100%;
     color: var(--color-fg);
+  }
+
+  body {
+    padding-bottom: env(safe-area-inset-bottom);
   }
 
   html {

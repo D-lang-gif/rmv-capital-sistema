@@ -17,9 +17,21 @@ export function Titulo({ icon, children, sub }: { icon?: ReactNode; children: Re
   );
 }
 
-export function Campo({ label, htmlFor, children, hint }: { label: string; htmlFor: string; children: ReactNode; hint?: ReactNode }) {
+export function Campo({
+  label,
+  htmlFor,
+  children,
+  hint,
+  className,
+}: {
+  label: string;
+  htmlFor: string;
+  children: ReactNode;
+  hint?: ReactNode;
+  className?: string;
+}) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={cn("flex flex-col gap-1.5", className)}>
       <label htmlFor={htmlFor} className="text-xs font-medium tracking-wide text-fg-muted">
         {label}
       </label>

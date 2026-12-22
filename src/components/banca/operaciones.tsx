@@ -11,6 +11,8 @@ import {
 } from "@/lib/banca/datos";
 import { bancoDeClabe, clabeValida, fmtMXN } from "@/lib/banca/formato";
 import { popupAviso, popupConfirmar, popupRegistrada } from "@/lib/banca/popup";
+import { api, apiActiva, montoParaApi, nuevaLlaveIdempotencia, tokenApi, estadoInfo } from "@/lib/banca/api";
+import { SPEI_AUTO_EXECUTE, modoSinApi } from "@/lib/banca/modo";
 import { saldoDisponible, useBancaStore, type TipoMovimiento } from "@/lib/banca/store";
 import { cn } from "@/lib/utils";
 import { TarjetaTile } from "./dashboard";
@@ -90,23 +92,53 @@ export function Spei() {
       ["Monto", fmtMXN(m)],
       ["Concepto", concepto || "—"],
     ];
-    if (!(await popupConfirmar("¿Confirmar SPEI?", filas))) return;
+    if (!(await popupConfirmar("¿Registrar orden SPEI? Queda pendiente y no se paga sola.", filas))) return;
+    if (apiActiva() && tokenApi() && !SPEI_AUTO_EXECUTE) {
+      try {
+        const r = await api.speiOrden(
+          { clabe, monto: montoParaApi(String(m)) || m.toFixed(2), concepto: concepto || "SPEI", beneficiario: banco ?? "Beneficiario" },
+          nuevaLlaveIdempotencia(),
+        );
+        setClabe("");
+        setMonto("");
+        setConcepto("");
+        await popupRegistrada(
+          [...filas, ["Estado", estadoInfo(r.estado).etiqueta], ["Envío automático", "apagado"]],
+          r.folio,
+          "Orden SPEI registrada · pendiente",
+        );
+      } catch (err) {
+        await popupAviso("No se registró la orden", err instanceof Error ? err.message : String(err), "error");
+      }
+      return;
+    }
     const mov = registrar({
       tipo: "SPEI",
-      descripcion: `SPEI a ${banco ?? "CLABE"} ····${clabe.slice(-4)}`,
-      detalle: concepto || "Sin concepto",
+      descripcion: `SPEI local a ${banco ?? "CLABE"} ····${clabe.slice(-4)}`,
+      detalle: `${concepto || "Sin concepto"} · DEMO / SIN CONEXIÓN A API · el dinero no se mueve`,
       monto: -m,
     });
     setClabe("");
     setMonto("");
     setConcepto("");
-    await popupRegistrada(filas, mov.folio);
+    await popupRegistrada(
+      [...filas, ["Modo", "DEMO / SIN CONEXIÓN A API"], ["Dinero", "No se envió"]],
+      mov.folio,
+      "Registro local · el dinero no se mueve",
+    );
   }
 
   return (
     <Layout tipo="SPEI">
       <Card>
-        <Titulo icon={<Send />} sub="Transferencia SPEI a otra CLABE">
+        <Titulo
+          icon={<Send />}
+          sub={
+            modoSinApi()
+              ? "DEMO / SIN CONEXIÓN A API. Se registra la orden en este navegador. El dinero no se mueve."
+              : "Registra una orden SPEI pendiente. SPEI_AUTO_EXECUTE está apagado: no se envía sola."
+          }
+        >
           SPEI
         </Titulo>
         <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
@@ -150,7 +182,7 @@ export function Spei() {
             />
           </Campo>
           <BotonShimmer type="submit" className="mt-1">
-            <Send /> Transferir
+            <Send /> {modoSinApi() ? "Registrar orden local" : "Registrar orden SPEI"}
           </BotonShimmer>
         </form>
       </Card>

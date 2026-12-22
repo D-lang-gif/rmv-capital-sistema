@@ -67,8 +67,9 @@ function ServidorApagado({ onActivar }: { onActivar: () => void }) {
         </div>
         <div className="flex flex-col gap-3 text-sm text-fg-muted" data-testid="api-explicacion">
           <p>
-            La Banca de esta página funciona en <b className="text-fg">modo local</b>: SPEI, pagos, recargas y
-            solicitudes de tarjeta se guardan solo en este navegador (con su folio en «Movimientos»).
+            La Banca de esta página funciona en <b className="text-fg">DEMO / SIN CONEXIÓN A API</b>: SPEI, pagos, recargas y
+            solicitudes de tarjeta se guardan solo en este navegador (con su folio en «Movimientos»). El dinero no se mueve
+            y SPEI_AUTO_EXECUTE permanece apagado.
           </p>
           <p className="flex gap-2">
             <Smartphone className="mt-0.5 size-4 shrink-0 text-accent" />
