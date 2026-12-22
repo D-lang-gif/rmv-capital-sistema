@@ -6,6 +6,8 @@ import {
   api,
   apiActiva,
   estadoInfo,
+  sondearSalud,
+  type Sonda,
   guardarApiActiva,
   guardarToken,
   guardarUrlApi,
@@ -52,8 +54,25 @@ export function Servidor() {
 }
 
 /** Explicación cuando la conexión está apagada (estado por defecto, p. ej. en GitHub Pages). */
+function textoSalud(s: Sonda | null): string {
+  if (!s) return "Comprobando /api/health…";
+  if (s.estado === "en_linea") return `Servidor Termux en línea${s.ms != null ? ` · ${s.ms} ms` : ""}`;
+  if (s.estado === "apagado") return "Conexión apagada en este navegador";
+  return "Servidor Termux apagado o sin respuesta";
+}
+
 function ServidorApagado({ onActivar }: { onActivar: () => void }) {
   const [url, setUrl] = useState(urlApi());
+  const [sonda, setSonda] = useState<Sonda | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    void sondearSalud(8000, true).then((s) => {
+      if (vivo) setSonda(s);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, []);
   return (
     <div className="flex flex-col gap-5">
       <Card>
@@ -62,7 +81,7 @@ function ServidorApagado({ onActivar }: { onActivar: () => void }) {
             Servidor
           </Titulo>
           <span data-testid="api-estado" className="flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-xs font-medium text-fg-muted">
-            Modo local
+            {textoSalud(sonda)}
           </span>
         </div>
         <div className="flex flex-col gap-3 text-sm text-fg-muted" data-testid="api-explicacion">
@@ -74,16 +93,15 @@ function ServidorApagado({ onActivar }: { onActivar: () => void }) {
           <p className="flex gap-2">
             <Smartphone className="mt-0.5 size-4 shrink-0 text-accent" />
             <span>
-              La <b className="text-fg">API MAESTRA</b> (Flask) corre en tu teléfono (Termux) y se publica por el
-              relé fijo de Cloudflare, que no cambia al reiniciar el túnel. La dirección por defecto es{" "}
+              La <b className="text-fg">API MAESTRA</b> (Flask) corre en tu teléfono (Termux). La dirección por defecto es{" "}
               <code className="font-mono text-xs break-all">{API_POR_DEFECTO}</code>. Solo pega otra si usas un
-              túnel distinto (se guarda en este navegador, no hace falta recompilar).
+              servidor distinto (se guarda en este navegador, no hace falta recompilar).
             </span>
           </p>
           <p>
-            Si el túnel está encendido, pega su dirección y pulsa «Conectar con mi servidor». Para que este panel
-            conecte, arranca la API con{" "}
-            <code className="font-mono text-xs">RMV_CORS_ORIGINS=https://d-lang-gif.github.io</code>.
+            Si el servidor de Termux está encendido, deja esa dirección y pulsa «Conectar con mi servidor».
+            Para que este panel conecte, la API debe permitir este origen en{" "}
+            <code className="font-mono text-xs">RMV_CORS_ORIGINS</code>.
           </p>
         </div>
         <form
@@ -91,7 +109,7 @@ function ServidorApagado({ onActivar }: { onActivar: () => void }) {
           onSubmit={(e) => {
             e.preventDefault();
             if (!guardarUrlApi(url)) {
-              void popupAviso("Dirección no válida", "Usa una dirección https://… (por defecto el relé fijo).");
+              void popupAviso("Dirección no válida", "Usa una dirección https://… (por defecto el servidor de Termux).");
               return;
             }
             onActivar();
@@ -108,6 +126,21 @@ function ServidorApagado({ onActivar }: { onActivar: () => void }) {
             <Power /> Conectar con mi servidor
           </BotonShimmer>
         </form>
+        <button
+          type="button"
+          className="mt-2 text-left text-xs text-accent underline-offset-4 hover:underline"
+          onClick={() => {
+            guardarUrlApi(API_POR_DEFECTO);
+            setUrl(API_POR_DEFECTO);
+            setSonda(null);
+            void sondearSalud(8000, true).then(setSonda);
+          }}
+        >
+          Usar {API_POR_DEFECTO}
+        </button>
+        <p className="mt-2 text-xs text-fg-muted" data-testid="api-salud">
+          {textoSalud(sonda)} · {urlApi()}
+        </p>
       </Card>
     </div>
   );
@@ -169,7 +202,7 @@ function ServidorActivo({ onApagar }: { onApagar: () => void }) {
             )}
           >
             {estado === "ok" ? <span className="dot-online" /> : null}
-            {estado === "ok" ? "Conectado" : estado === "probando" ? "Probando…" : "Modo local"}
+            {estado === "ok" ? "Servidor Termux en línea" : estado === "probando" ? "Probando /api/health…" : "Servidor Termux apagado"}
           </span>
         </div>
         <form
@@ -177,7 +210,7 @@ function ServidorActivo({ onApagar }: { onApagar: () => void }) {
           onSubmit={(e) => {
             e.preventDefault();
             if (!guardarUrlApi(url)) {
-              void popupAviso("Dirección no válida", "Usa una dirección https://… (por defecto el relé fijo).");
+              void popupAviso("Dirección no válida", "Usa una dirección https://… (por defecto el servidor de Termux).");
               return;
             }
             setUrl(urlApi());
@@ -221,8 +254,8 @@ function ServidorActivo({ onApagar }: { onApagar: () => void }) {
           </dl>
         ) : estado === "local" ? (
           <p className="mt-3 text-sm text-fg-muted">
-            Sin conexión con el servidor en <span className="font-mono">{urlApi()}</span>. Revisa que la API y el
-            relé fijo estén encendidos en Termux, y que permita este origen
+            Servidor Termux apagado o sin respuesta en <span className="font-mono">{urlApi()}</span>. Revisa que la API
+            esté encendida en Termux y que permita este origen
             (<span className="font-mono">RMV_CORS_ORIGINS</span>).
             Las demás pestañas siguen funcionando en modo local.
           </p>
