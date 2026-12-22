@@ -19,10 +19,9 @@ Sin API conectada, la Banca muestra **DEMO / SIN CONEXIÓN A API**. SPEI no se e
 
 ## Acceso
 
-- Usuario: `soberano`. La contraseña **no está en este repositorio**: el sitio solo guarda una sal y un hash
-  PBKDF2-SHA256 (310,000 iteraciones) y la comprueba en el navegador. Raúl la tiene por separado.
-- Es una protección de nivel demostración: el sitio es estático y público, y los datos que muestra
-  van dentro del código publicado.
+- Usuario: `soberano`. La contraseña **no está en este repositorio** y no se comprueba en el navegador:
+  Firebase Auth la verifica. Raúl la tiene por separado.
+- El sitio es estático. Los datos de demostración que muestra van dentro del código publicado.
 
 ## Usuarios afiliados
 
@@ -53,7 +52,7 @@ El afiliado entra en la misma pantalla de inicio del portal, con ese usuario y c
 | `src/` | Código de la aplicación (React 19 + Tailwind 4): Tesorería Bitcoin (`components/nexus`), Banca (`components/banca`), APY Fast (`components/apy`). |
 | `src/lib/banca/datos.ts` | **Saldos y datos de la Banca** (saldo MXN/BTC/ETC, firma, tarjetas con solo los últimos 4 dígitos, servicios, certificados, tasa de APY Fast). |
 | `src/lib/nexus/config.ts` | Direcciones Bitcoin (Tesorería Soberana y direcciones observadas). |
-| `src/lib/acceso/credencial.ts` | Usuario, sal y hash PBKDF2 de la contraseña (sin la contraseña). |
+| `src/lib/acceso/credencial.ts` | Usuario administrador del portal. La contraseña la verifica Firebase Auth. |
 | `estatico/` | Página de entrada del sitio estático (`index.html` y `main.tsx`). |
 | `vite.pages.config.ts` | Configuración del build para `https://d-lang-gif.github.io/rmv-capital-sistema/`. |
 | `.github/workflows/publicar.yml` | En cada cambio a `main`: `npm install`, `npm run build` (carpeta `sitio/`) y publica en la rama `gh-pages`. |
