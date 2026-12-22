@@ -1,8 +1,6 @@
 /**
  * Inicio de sesión con usuario + contraseña sobre Firebase Auth (correo sintético).
- * - "soberano": primero se valida contra el hash PBKDF2 local (credencial.ts). Si es correcto y la cuenta
- *   de Firebase aún no existe, se crea con la misma contraseña escrita (nunca se guarda en claro) y se
- *   registra config/admin = { uid } (solo se puede crear una vez; ver firestore.rules).
+ * - "soberano": Firebase Auth comprueba la contraseña. La cuenta de nube no se crea desde el navegador.
  * - Usuarios: Firebase Auth + documento usuarios/{uid}; estado "baja" = acceso bloqueado.
  */
 import {
@@ -18,7 +16,7 @@ import { auth, db } from "@/lib/firebase/app";
 import { USUARIO_ADMIN, correoDe } from "@/lib/firebase/config";
 import { loginAfiliado } from "@/lib/banca/afiliado";
 import { apiActiva, guardarApiActiva, guardarToken } from "@/lib/banca/api";
-import { limpiarClave, verificarAcceso } from "./verificar";
+import { limpiarClave } from "./verificar";
 
 function hostActual(): string {
   try {
@@ -34,15 +32,9 @@ function puedeIntentarLoginApi(): boolean {
   return hostActual() === "d-lang-gif.github.io";
 }
 
-/** Firebase Auth del proyecto está autorizado para GitHub Pages y el emulador local. */
+/** Firebase Auth comprueba usuario y contraseña en cualquier origen donde corra el portal. */
 function puedeUsarNube(): boolean {
-  const h = hostActual();
-  if (h === "d-lang-gif.github.io") return true;
-  try {
-    return new URLSearchParams(location.search).has("emulador");
-  } catch {
-    return false;
-  }
+  return typeof location !== "undefined";
 }
 
 const NUBE_MS = 8000;
@@ -87,34 +79,26 @@ export async function iniciarSesion(usuarioEscrito: string, claveEscrita: string
   const correo = correoDe(usuario);
 
   if (usuario === USUARIO_ADMIN) {
-    // 1) Verificación local (PBKDF2-SHA256). Sin esto no se toca Firebase.
-    if (!(await verificarAcceso(usuario, claveEscrita))) return { ok: false, error: "Usuario o contraseña incorrectos." };
-    // 2) Firebase: entrar o, la primera vez, crear la cuenta con la misma contraseña.
     try {
-      let cred;
-      try {
-        cred = await conTiempo(signInWithEmailAndPassword(auth, correo, clave));
-      } catch (e) {
-        if (!NO_EXISTE.includes(codigo(e))) throw e;
-        // La cuenta de nube del administrador no se crea desde el navegador.
-        return { ok: true, rol: "admin", nube: false, aviso: "La cuenta de nube del administrador no existe o la contraseña no coincide. Banca › Usuarios queda sin conexión." };
-      }
+      const cred = await conTiempo(signInWithEmailAndPassword(auth, correo, clave));
       try {
         await conTiempo(asegurarAdmin(cred.user));
       } catch (e) {
         if (codigo(e) === "rmv/admin-ajeno") {
           await signOut(auth);
-          return { ok: true, rol: "admin", nube: false, aviso: "Otra cuenta figura como administrador en la nube. Revisa config/admin en Firestore." };
+          return { ok: false, error: "Otra cuenta figura como administrador en la nube." };
         }
-        // Reglas aún no publicadas o sin red: se entra igual (los demás módulos son locales).
         return { ok: true, rol: "admin", nube: false, aviso: "Sin conexión con la base de datos en la nube (¿reglas de Firestore publicadas?)." };
       }
       return { ok: true, rol: "admin", nube: true };
     } catch (e) {
-      return {
-        ok: true, rol: "admin", nube: false,
-        aviso: SIN_RED.includes(codigo(e)) ? "Sin conexión con la nube." : "No se pudo iniciar la sesión de nube.",
-      };
+      await signOut(auth).catch(() => {});
+      const c = codigo(e);
+      if (NO_EXISTE.includes(c) || c === "auth/wrong-password" || c === "auth/invalid-email") {
+        return { ok: false, error: "Usuario o contraseña incorrectos." };
+      }
+      if (c === "auth/too-many-requests") return { ok: false, error: "Demasiados intentos. Espera unos minutos." };
+      return { ok: false, error: "Sin conexión con la nube. Intenta de nuevo." };
     }
   }
 
