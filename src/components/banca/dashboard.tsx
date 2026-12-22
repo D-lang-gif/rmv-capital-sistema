@@ -20,17 +20,17 @@ export function Dashboard() {
           icon={<Wallet />}
           label="Saldo Total MXN"
           valor={fmtMXN(saldo)}
-          sub={apiActiva() ? "Libro local / API" : "DEMO / SIN CONEXIÓN A API"}
+          sub={apiActiva() ? "Libro local / API" : "Modo local · Sin conexión a API"}
           testid="saldo-mxn"
         />
         <Stat
           icon={<Bitcoin />}
           label="BTC"
           valor={fmtCripto(SALDOS.btc)}
-          sub={btcMxn ? `≈ ${fmtMXN(SALDOS.btc * btcMxn)} (precio en vivo) · cifra de demostración` : "DEMO / SIN CONEXIÓN A API"}
+          sub={btcMxn ? `≈ ${fmtMXN(SALDOS.btc * btcMxn)} (precio en vivo)` : "Modo local · Sin conexión a API"}
           tono="text-bitcoin"
         />
-        <Stat icon={<Coins />} label="ETC" valor={fmtCripto(SALDOS.etc)} sub="DEMO / SIN CONEXIÓN A API" tono="text-[#3ab83a]" />
+        <Stat icon={<Coins />} label="ETC" valor={fmtCripto(SALDOS.etc)} sub="Modo local · Sin conexión a API" tono="text-[#3ab83a]" />
         <button
           type="button"
           className="text-left"

@@ -3,7 +3,7 @@ import { Award, FileSearch, KeyRound, ShieldCheck } from "lucide-react";
 import { CERTIFICADOS, TITULAR } from "@/lib/banca/datos";
 import { PERIODO, codigoTotp, segundosRestantes } from "@/lib/banca/totp";
 import { api, apiActiva, aNumero, tokenApi, type ComprobanteVerificacion } from "@/lib/banca/api";
-import { ETIQUETA_DEMO, modoSinApi } from "@/lib/banca/modo";
+import { ETIQUETA_SIN_API, modoSinApi } from "@/lib/banca/modo";
 import { fmtMXN } from "@/lib/banca/formato";
 import { popupAviso } from "@/lib/banca/popup";
 import { BotonShimmer, Campo, Card, Titulo, inputCls } from "./ui";
@@ -115,7 +115,7 @@ export function Certificados() {
     if (!k) return popupAviso("Falta la clave", "Escribe la clave de rastreo o el folio interno.");
     if (!listo) {
       return popupAviso(
-        ETIQUETA_DEMO,
+        ETIQUETA_SIN_API,
         "La verificación de certificados y comprobantes requiere la API conectada. Sin servidor no hay evidencia bancaria.",
       );
     }
@@ -158,7 +158,7 @@ export function Certificados() {
         </form>
         {modoSinApi() ? (
           <p className="mt-3 text-sm text-fg-muted" data-testid="cert-demo">
-            {ETIQUETA_DEMO}. Conecta el servidor en Banca → Servidor para verificar un folio real de la API.
+            {ETIQUETA_SIN_API}. Conecta el servidor en Banca → Servidor para verificar un folio de la API.
           </p>
         ) : null}
         {verif ? (
@@ -191,7 +191,7 @@ export function Certificados() {
             </div>
             <p className="text-gradient mt-3 font-mono text-xs font-semibold tracking-wider">{c.codigo}</p>
             {modoSinApi() ? (
-              <p className="mt-2 text-[11px] tracking-wide text-[#e0b15c] uppercase">{ETIQUETA_DEMO}</p>
+              <p className="mt-2 text-[11px] tracking-wide text-[#e0b15c] uppercase">{ETIQUETA_SIN_API}</p>
             ) : null}
           </Card>
         ))}

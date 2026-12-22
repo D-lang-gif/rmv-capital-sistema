@@ -126,6 +126,17 @@ def es_admin():
     return getattr(g, 'rol', '') in ROLES_ADMIN
 
 
+def admin_requerido(f):
+    """Token válido y rol de administrador. Un afiliado no entra a estas rutas."""
+    @wraps(f)
+    @token_requerido
+    def w(*a, **kw):
+        if not es_admin():
+            return jsonify({'error': 'no autorizado'}), 403
+        return f(*a, **kw)
+    return w
+
+
 def cuenta_propia(row):
     """Admin ve todas las cuentas. Otro usuario solo las que tienen su usuario."""
     if es_admin():
@@ -474,7 +485,7 @@ def encriptacion():
 # FIRMAS
 # ═════════════════════════════════════════════════════════
 @app.route('/api/firma/validar')
-@token_requerido
+@admin_requerido
 def firma_validar():
     folio = request.args.get('folio', '').strip().upper()
     if not folio:
@@ -493,7 +504,7 @@ def firma_validar():
 
 
 @app.route('/api/firma/listar')
-@token_requerido
+@admin_requerido
 def firma_listar():
     rows = get_db().execute(
         "SELECT folio, titular, rango, protocolo, valido_hasta, activo FROM firmas_oficiales"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ETIQUETA_DEMO, SPEI_AUTO_EXECUTE } from "./modo";
+import { ETIQUETA_CONECTADO, ETIQUETA_SIN_API, SPEI_AUTO_EXECUTE } from "./modo";
 import { API_POR_DEFECTO, URL_API_TERMUX } from "./api";
 import { leerHash, hashDe } from "@/lib/rutas";
 import { clabeValida } from "@/lib/banca/formato";
@@ -10,8 +10,10 @@ describe("honestidad operativa", () => {
     expect(SPEI_AUTO_EXECUTE).toBe(false);
   });
 
-  it("marca el modo sin API con la etiqueta DEMO", () => {
-    expect(ETIQUETA_DEMO).toBe("DEMO / SIN CONEXIÓN A API");
+  it("marca el modo sin API con un indicador técnico neutral", () => {
+    expect(ETIQUETA_SIN_API).toBe("Modo local · Sin conexión a API");
+    expect(ETIQUETA_CONECTADO).toBe("Conectado al servidor");
+    expect(ETIQUETA_SIN_API).not.toMatch(/DEMO/i);
   });
 
   it("usa el servidor de Termux como API por defecto", () => {
