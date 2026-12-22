@@ -3,7 +3,7 @@
 # Firma la cadena original de registraOrden con RSA-SHA256 y la envía a STP.
 # La llave privada NUNCA sale de este servidor: se lee de STP_PRIVATE_KEY_PATH.
 # ============================================================
-import os, base64, hmac
+import os, base64
 import requests
 from flask import Flask, jsonify, request
 from flask_cors import CORS
@@ -11,13 +11,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 
 app = Flask(__name__)
-CORS(
-    app,
-    resources={r"/stp/*": {"origins": ["https://d-lang-gif.github.io"]}},
-    allow_headers=["Authorization", "Content-Type", "X-RMV-Relay-Token"],
-)
-
-STP_RELAY_TOKEN = os.environ.get("STP_RELAY_TOKEN", "")
+CORS(app, resources={r"/stp/*": {"origins": ["https://d-lang-gif.github.io"]}})
 
 STP_URLS = {
     'pruebas': os.environ.get('STP_URL_PRUEBAS', ''),
@@ -71,32 +65,12 @@ def firmar(cadena):
     return base64.b64encode(firma).decode('ascii')
 
 
-def _token_relay_ok():
-    """Sin STP_RELAY_TOKEN el relay no firma nada. El token no se guarda en el repositorio."""
-    esperado = STP_RELAY_TOKEN.strip()
-    if len(esperado) < 24:
-        return False
-    auth = request.headers.get('Authorization', '')
-    recibido = auth[7:].strip() if auth.startswith('Bearer ') else request.headers.get('X-RMV-Relay-Token', '').strip()
-    if not recibido or len(recibido) != len(esperado):
-        return False
-    return hmac.compare_digest(recibido, esperado)
-
-
 @app.route('/stp/registraOrden', methods=['POST'])
 def registra_orden():
-    if not _token_relay_ok():
-        return jsonify({'estado': 'RECHAZADA', 'error': 'no autorizado'}), 401
     datos = request.get_json(silent=True) or {}
     faltan = [c for c in CAMPOS_REQUERIDOS if datos.get(c) in (None, '')]
     if faltan:
         return jsonify({'estado': 'RECHAZADA', 'error': f'faltan campos: {", ".join(faltan)}'}), 400
-    try:
-        monto = float(datos['monto'])
-    except (TypeError, ValueError):
-        return jsonify({'estado': 'RECHAZADA', 'error': 'monto invalido'}), 400
-    if not (monto > 0):
-        return jsonify({'estado': 'RECHAZADA', 'error': 'monto invalido'}), 400
 
     orden = {
         'claveRastreo': str(datos['claveRastreo']),

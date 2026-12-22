@@ -1,14 +1,14 @@
 /**
- * Solicitudes de registro · portal público → API de RMV (Termux de Raúl).
+ * Solicitudes de registro · portal público → API de RMV (Termux de Raúl, por el relé fijo).
  * El portal es estático: no guarda nada en el navegador ni en la nube. La solicitud se manda
  * a la API, que la guarda cifrada como PENDIENTE y devuelve folio y token.
  *
  * Dirección de la API (en este orden):
  *   1. ?registro_api=... en la dirección (solo http://localhost o 127.0.0.1, para pruebas locales).
- *   2. La dirección guardada en Banca → Servidor, si es válida.
- *   3. https://apibanco.rmvcapital.mx
+ *   2. La dirección guardada en Banca → Servidor, si es local o el relé.
+ *   3. El relé fijo https://rmv-api.rmv-201258.workers.dev
  */
-import { normalizarUrl, urlApi, tokenApi, API_POR_DEFECTO } from "@/lib/banca/api";
+import { normalizarUrl, urlApi, tokenApi, URL_RELE_FIJO } from "@/lib/banca/api";
 
 export function urlRegistroApi(): string {
   try {
@@ -22,10 +22,10 @@ export function urlRegistroApi(): string {
   }
   try {
     const u = urlApi();
-    if (!u || /\.trycloudflare\.com($|\/)/i.test(u)) return API_POR_DEFECTO;
+    if (!u || /\.trycloudflare\.com($|\/)/i.test(u)) return URL_RELE_FIJO;
     return u;
   } catch {
-    return API_POR_DEFECTO;
+    return URL_RELE_FIJO;
   }
 }
 

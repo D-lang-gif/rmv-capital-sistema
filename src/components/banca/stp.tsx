@@ -6,8 +6,8 @@ import { fmtFecha, fmtMXN } from "@/lib/banca/formato";
 import { popupAviso } from "@/lib/banca/popup";
 import { mensajeError } from "@/lib/banca/usuarios";
 import {
-  CONFIG_VACIA, INSTITUCIONES, armarOrden, clabeValida, conciliarConPasarela, enviarAStp, estadisticasStp, guardarConfig, guardarOrden, guardarTokenRelay,
-  importarAbonos, institucionDeClabe, leerConfig, listarAbonos, listarOrdenes, nuevaClaveRastreo, nuevaReferencia, parsearCsvAbonos, tokenRelay,
+  CONFIG_VACIA, INSTITUCIONES, armarOrden, clabeValida, conciliarConPasarela, enviarAStp, estadisticasStp, guardarConfig, guardarOrden,
+  importarAbonos, institucionDeClabe, leerConfig, listarAbonos, listarOrdenes, nuevaClaveRastreo, nuevaReferencia, parsearCsvAbonos,
   type AbonoStp, type ConfigStp, type OrdenStp,
 } from "@/lib/soberano/stp";
 import { cn } from "@/lib/utils";
@@ -36,7 +36,6 @@ export function StpSpei() {
   const [f, setF] = useState(ORDEN_VACIA);
   const [clave, setClave] = useState(nuevaClaveRastreo);
   const [refNum, setRefNum] = useState(nuevaReferencia);
-  const [tokenStp, setTokenStp] = useState(tokenRelay);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -60,7 +59,7 @@ export function StpSpei() {
     if (cfg.cuentaOrdenante && !clabeValida(cfg.cuentaOrdenante)) { void popupAviso("STP", "La CLABE ordenante no es válida.", "warning"); return; }
     if (cfg.relay && !/^https?:\/\//.test(cfg.relay)) { void popupAviso("STP", "La URL del relay debe iniciar con https://", "warning"); return; }
     setBusy(true);
-    try { guardarTokenRelay(tokenStp, true); await guardarConfig(cfg); await cargar(); void popupAviso("STP", "Configuración guardada.", "info"); }
+    try { await guardarConfig(cfg); await cargar(); void popupAviso("STP", "Configuración guardada.", "info"); }
     catch (e) { void popupAviso("STP", mensajeError(e), "error"); }
     finally { setBusy(false); }
   }
@@ -150,9 +149,6 @@ export function StpSpei() {
             </select>
           </Campo>
           <Campo label="URL del relay (opcional)" htmlFor="stp-relay"><input id="stp-relay" placeholder="https://relay.ejemplo.mx" className={inputCls} value={cfg.relay} onChange={(e) => setCfg((p) => ({ ...p, relay: e.target.value }))} /></Campo>
-          <Campo label="Token del relay" htmlFor="stp-token" hint="El mismo STP_RELAY_TOKEN del servidor. Se queda en este navegador.">
-            <input id="stp-token" type="password" autoComplete="off" className={inputCls} value={tokenStp} onChange={(e) => setTokenStp(e.target.value)} />
-          </Campo>
           <div className="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-4">
             <BotonShimmer type="submit" disabled={busy}><Save /> Guardar configuración</BotonShimmer>
             <p className="flex items-center gap-1.5 text-xs text-fg-muted"><KeyRound className="size-3.5 text-[#d4af37]" /> La llave privada de STP permanece únicamente en el servidor relay; nunca se guarda en Firestore ni en el navegador.</p>

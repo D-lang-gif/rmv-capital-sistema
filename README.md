@@ -4,14 +4,7 @@
 
 **Autor: Raúl Muñoz Villa** · © 2026 · Todos los derechos reservados (ver [LICENSE](LICENSE)).
 
-Sistema web de **Raúl Muñoz Villa** que junta en un solo lugar, con un solo inicio de sesión.
-
-Versión actual del portal: **12.0.0**. Hay dos builds:
-
-- `npm run dev` / `npm run build` → app web moderna (`dist/`, base `/`) para desarrollo local y Grok Build.
-- `npm run build:pages` → sitio estático de GitHub Pages (`sitio/`, base `/rmv-capital-sistema/`).
-
-Sin API conectada, la Banca muestra **Modo local · Sin conexión a API**. Si `/api/health` responde, muestra **Conectado al servidor**. SPEI no se ejecuta solo (`auto_execute` / `SPEI_AUTO_EXECUTE` permanece apagado).
+Sistema web de **Raúl Muñoz Villa** que junta en un solo lugar, con un solo inicio de sesión:
 
 1. **Tesorería Bitcoin**: Mesa (precio BTC, altura de bloque, comisiones y gráfica de 30 días en vivo), Libro, Anotaciones, Explorador, Observatorio e Identidad.
 2. **Banca** (Banca Soberana v4.0): Dashboard, SPEI, Tarjetas, Pagos, Recargas, Token, Certificados, Usuarios, Pasarela y Servidor. Los afiliados tienen su propio menú (`#/afiliado`) con Status, Operaciones, Envíos, Pagos y Token digital.
@@ -19,9 +12,10 @@ Sin API conectada, la Banca muestra **Modo local · Sin conexión a API**. Si `/
 
 ## Acceso
 
-- Usuario: `soberano`. La contraseña **no está en este repositorio** y no se comprueba en el navegador:
-  Firebase Auth la verifica. Raúl la tiene por separado.
-- El sitio es estático. Los datos de demostración que muestra van dentro del código publicado.
+- Usuario: `soberano`. La contraseña **no está en este repositorio**: el sitio solo guarda una sal y un hash
+  PBKDF2-SHA256 (310,000 iteraciones) y la comprueba en el navegador. Raúl la tiene por separado.
+- Es una protección de nivel demostración: el sitio es estático y público, y los datos que muestra
+  van dentro del código publicado.
 
 ## Usuarios afiliados
 
@@ -52,7 +46,7 @@ El afiliado entra en la misma pantalla de inicio del portal, con ese usuario y c
 | `src/` | Código de la aplicación (React 19 + Tailwind 4): Tesorería Bitcoin (`components/nexus`), Banca (`components/banca`), APY Fast (`components/apy`). |
 | `src/lib/banca/datos.ts` | **Saldos y datos de la Banca** (saldo MXN/BTC/ETC, firma, tarjetas con solo los últimos 4 dígitos, servicios, certificados, tasa de APY Fast). |
 | `src/lib/nexus/config.ts` | Direcciones Bitcoin (Tesorería Soberana y direcciones observadas). |
-| `src/lib/acceso/credencial.ts` | Usuario administrador del portal. La contraseña la verifica Firebase Auth. |
+| `src/lib/acceso/credencial.ts` | Usuario, sal y hash PBKDF2 de la contraseña (sin la contraseña). |
 | `estatico/` | Página de entrada del sitio estático (`index.html` y `main.tsx`). |
 | `vite.pages.config.ts` | Configuración del build para `https://d-lang-gif.github.io/rmv-capital-sistema/`. |
 | `.github/workflows/publicar.yml` | En cada cambio a `main`: `npm install`, `npm run build` (carpeta `sitio/`) y publica en la rama `gh-pages`. |
@@ -119,15 +113,14 @@ sh iniciar_local.sh
 ### Conectar el sitio publicado con tu API
 
 1. Arranca la API en Termux con `RMV_STATIC_AUTH_TOKEN` (mínimo 24 caracteres, guardado fuera de git) y
-   `RMV_CORS_ORIGINS` con el origen del sitio. Publícala en el servidor de Termux:
-   `https://apibanco.rmvcapital.mx`.
+   `RMV_CORS_ORIGINS=https://d-lang-gif.github.io`. Publícala con el relé fijo de Cloudflare Worker
+   (no cambia al reiniciar el túnel): `https://rmv-api.rmv-201258.workers.dev`.
 2. En el sitio: Escritorio o Banca → Servidor → **Conectar con mi servidor**. La dirección por defecto
-   ya es `https://apibanco.rmvcapital.mx`; solo pega otra si usas un servidor distinto (se guarda en este navegador).
-   Si el navegador tenía guardado el relé viejo, se cambia solo a esta dirección.
+   ya es el relé fijo; solo pega otra si usas un túnel distinto (se guarda en este navegador).
 3. En «Autorización del servidor» pega tu `RMV_STATIC_AUTH_TOKEN` (o entra con usuario/contraseña de la API).
    El token vive solo en este navegador (pestaña, o «Recordar» = localStorage); nunca en el código.
-4. Dirección por defecto: `VITE_RMV_API_URL` al compilar; si no existe, `https://apibanco.rmvcapital.mx`
-   (servidor de Termux). Se puede cambiar en Banca → Servidor o en el Escritorio. `/api/health` indica si ese servidor está en línea o apagado.
+4. Dirección por defecto: `VITE_RMV_API_URL` al compilar; si no existe, el relé fijo `https://rmv-api.rmv-201258.workers.dev`
+   (Cloudflare Worker → túnel de Termux). Se puede cambiar en Banca → Servidor o en el Escritorio.
    Tras entrar, la vista inicial es **Escritorio** (`#/escritorio`): conexiones, saldos, movimientos, SPEI/payouts y
    comprobantes internos, actualizados cada 30 s.
 5. Los movimientos muestran el estado real de la API: Orden pendiente, Enviada al proveedor, Error del proveedor,
@@ -150,13 +143,8 @@ Para probarlo antes en tu computadora (Node.js 22):
 
 ```bash
 npm install
-npm run dev          # http://127.0.0.1:5173/
-npm run typecheck
-npm test
-npm run build        # genera dist/
-npm run preview      # http://127.0.0.1:4173/
-npm run build:pages  # genera sitio/ para GitHub Pages
-npm run preview:pages
+npm run build        # genera sitio/
+npm run preview      # abre http://127.0.0.1:8099/rmv-capital-sistema/
 ```
 
 Las versiones de las librerías están fijas en `package.json`.

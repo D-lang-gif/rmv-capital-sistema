@@ -17,7 +17,7 @@ type NexusState = {
   wallets: WatchedWallet[];
   journal: LedgerEntry[];
   whales: WhaleEntry[];
-  /** Se llama solo después de verificar el acceso (Firebase Auth / API afiliado) en login-screen. */
+  /** Se llama solo después de verificar el acceso (PBKDF2 local / Firebase Auth / API afiliado) en login-screen. */
   entrar: (rol?: Rol, usuarioId?: string | null, origen?: "nube" | "api") => void;
   logout: () => void;
   setView: (view: NexusView) => void;

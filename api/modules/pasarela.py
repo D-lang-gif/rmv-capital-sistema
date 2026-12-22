@@ -30,7 +30,7 @@ def _decrypt(enc):
 
 # ─── BANCOMER ───
 @app.route('/api/bancomer/estado-cuenta')
-@admin_requerido
+@token_requerido
 def bancomer_estado_cuenta():
     """Devuelve el estado de cuenta descifrado."""
     db = get_db()
@@ -58,7 +58,7 @@ def bancomer_estado_cuenta():
 
 # ─── ATM ───
 @app.route('/api/atm/movimientos')
-@admin_requerido
+@token_requerido
 def atm_movimientos():
     """Lista todos los movimientos ATM."""
     db = get_db()
@@ -71,7 +71,7 @@ def atm_movimientos():
 
 # ─── PASARELA ───
 @app.route('/api/pasarela/operaciones')
-@admin_requerido
+@token_requerido
 def pasarela_operaciones():
     """Lista operaciones de pasarela."""
     estado = request.args.get('estado', '')
@@ -87,7 +87,7 @@ def pasarela_operaciones():
 
 
 @app.route('/api/pasarela/conciliar', methods=['POST'])
-@admin_requerido
+@token_requerido
 def pasarela_conciliar():
     """Marca una operación como conciliada."""
     d = request.json or {}
@@ -112,7 +112,7 @@ def pasarela_conciliar():
 
 
 @app.route('/api/pasarela/stats')
-@admin_requerido
+@token_requerido
 def pasarela_stats():
     """Estadísticas de la pasarela."""
     db = get_db()
@@ -131,7 +131,7 @@ def pasarela_stats():
 
 # ─── CONCILIACIÓN MANUAL ───
 @app.route('/api/conciliar/importar', methods=['POST'])
-@admin_requerido
+@token_requerido
 def conciliar_importar():
     """
     Ejecuta el conciliador (procesa archivos en imports/).

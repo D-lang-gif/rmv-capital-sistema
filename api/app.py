@@ -112,43 +112,10 @@ def token_requerido(f):
         try:
             d = jwt.decode(auth[7:], app.config['SECRET_KEY'], algorithms=['HS256'])
             g.usuario = d['usuario']
-            g.rol = str(d.get('rol') or '').lower()
         except Exception as e:
             return jsonify({'error': str(e)}), 401
         return f(*a, **kw)
     return w
-
-
-ROLES_ADMIN = {'soberano', 'admin'}
-
-
-def es_admin():
-    return getattr(g, 'rol', '') in ROLES_ADMIN
-
-
-def admin_requerido(f):
-    """Token válido y rol de administrador. Un afiliado no entra a estas rutas."""
-    @wraps(f)
-    @token_requerido
-    def w(*a, **kw):
-        if not es_admin():
-            return jsonify({'error': 'no autorizado'}), 403
-        return f(*a, **kw)
-    return w
-
-
-def cuenta_propia(row):
-    """Admin ve todas las cuentas. Otro usuario solo las que tienen su usuario."""
-    if es_admin():
-        return True
-    if row is None:
-        return False
-    dueno = ''
-    try:
-        dueno = str(row['usuario'] or '')
-    except (IndexError, KeyError):
-        dueno = ''
-    return bool(dueno) and dueno == getattr(g, 'usuario', '')
 
 
 # ═════════════════════════════════════════════════════════
@@ -217,8 +184,7 @@ def init_db():
             id INTEGER PRIMARY KEY, numero_cuenta TEXT UNIQUE,
             beneficiario_encrypted TEXT, saldo_encrypted TEXT,
             moneda TEXT DEFAULT 'MXN', activa INTEGER DEFAULT 1,
-            created_at TEXT,
-            usuario TEXT);
+            created_at TEXT);
         CREATE TABLE IF NOT EXISTS transacciones(
             id INTEGER PRIMARY KEY, folio TEXT UNIQUE, tipo TEXT,
             origen_encrypted TEXT, destino_encrypted TEXT,
@@ -243,11 +209,6 @@ def init_db():
         h = hashlib.sha256(clave.encode()).hexdigest()
         c.execute("INSERT INTO usuarios VALUES(NULL,?,?,?,?)",
                   ('Adminf', h, 'soberano', ahora()))
-
-    # Bases ya creadas: agregar el dueño de cada cuenta sin tocar el resto.
-    cols = {r[1] for r in c.execute("PRAGMA table_info(cuentas)").fetchall()}
-    if 'usuario' not in cols:
-        c.execute("ALTER TABLE cuentas ADD COLUMN usuario TEXT")
 
     db.commit()
     db.close()
@@ -317,7 +278,7 @@ def saldo():
     cuenta = request.args.get('cuenta', '')
     db = get_db()
     row = db.execute("SELECT * FROM cuentas WHERE numero_cuenta=?", (cuenta,)).fetchone()
-    if not row or not cuenta_propia(row):
+    if not row:
         return jsonify({'error': 'cuenta no existe'}), 404
 
     r = dict(row)
@@ -343,10 +304,7 @@ def saldo():
 @token_requerido
 def cuentas():
     db = get_db()
-    if es_admin():
-        rows = db.execute("SELECT * FROM cuentas").fetchall()
-    else:
-        rows = db.execute("SELECT * FROM cuentas WHERE usuario=?", (g.usuario,)).fetchall()
+    rows = db.execute("SELECT * FROM cuentas").fetchall()
     result = []
     for row in rows:
         r = dict(row)
@@ -373,25 +331,10 @@ def cuentas():
 @app.route('/api/transacciones')
 @token_requerido
 def transacciones():
-    lim = max(1, min(int(request.args.get('limite', 20)), 200))
+    lim = int(request.args.get('limite', 20))
     db = get_db()
     rows = db.execute(
         "SELECT * FROM transacciones ORDER BY id DESC LIMIT ?", (lim,)).fetchall()
-    if not es_admin():
-        propias = {
-            r['numero_cuenta']
-            for r in db.execute("SELECT numero_cuenta FROM cuentas WHERE usuario=?", (g.usuario,)).fetchall()
-        }
-        filtradas = []
-        for row in rows:
-            try:
-                origen = decrypt(row['origen_encrypted']) if row['origen_encrypted'] else ''
-                destino = decrypt(row['destino_encrypted']) if row['destino_encrypted'] else ''
-            except Exception:
-                continue
-            if origen in propias or destino in propias:
-                filtradas.append(row)
-        rows = filtradas
     result = []
     for row in rows:
         r = dict(row)
@@ -425,22 +368,13 @@ def transacciones():
 def transaccion():
     d = request.json or {}
     o, dst = d.get('origen'), d.get('destino')
-    try:
-        m = float(d.get('monto', 0))
-    except (TypeError, ValueError):
-        return jsonify({'error': 'monto invalido'}), 400
-    if not (m > 0) or m != m or m == float('inf'):
-        return jsonify({'error': 'monto invalido'}), 400
-    if not o or not dst or o == dst:
-        return jsonify({'error': 'cuenta invalida'}), 400
+    m = float(d.get('monto', 0))
     db = get_db()
 
     co = db.execute("SELECT * FROM cuentas WHERE numero_cuenta=?", (o,)).fetchone()
     cd = db.execute("SELECT * FROM cuentas WHERE numero_cuenta=?", (dst,)).fetchone()
     if not co or not cd:
         return jsonify({'error': 'cuenta invalida'}), 404
-    if not cuenta_propia(co):
-        return jsonify({'error': 'no autorizado'}), 403
 
     try:
         saldo_actual = float(decrypt(co['saldo_encrypted'])) if co['saldo_encrypted'] else 0
@@ -485,7 +419,7 @@ def encriptacion():
 # FIRMAS
 # ═════════════════════════════════════════════════════════
 @app.route('/api/firma/validar')
-@admin_requerido
+@token_requerido
 def firma_validar():
     folio = request.args.get('folio', '').strip().upper()
     if not folio:
@@ -504,7 +438,7 @@ def firma_validar():
 
 
 @app.route('/api/firma/listar')
-@admin_requerido
+@token_requerido
 def firma_listar():
     rows = get_db().execute(
         "SELECT folio, titular, rango, protocolo, valido_hasta, activo FROM firmas_oficiales"
