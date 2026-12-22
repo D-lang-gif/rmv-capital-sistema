@@ -1,5 +1,5 @@
 /**
- * Cliente API para Multi-CLABE y validación de comprobantes XML CEP de Banxico.
+ * Cliente API para Multi-CLABE / Tarjeta 16 y validación de comprobantes XML CEP de Banxico.
  */
 import { urlApi, tokenApi, URL_RELE_FIJO } from "@/lib/banca/api";
 
@@ -44,9 +44,12 @@ async function pedirCep<T>(ruta: string, token: string | null | undefined, init:
   return cuerpo as T;
 }
 
+export type TipoIdentificadorCep = "clabe" | "tarjeta_16";
+
 export type MultiClabeItem = {
   id: number;
   cuenta_rmv: string;
+  tipo_identificador: TipoIdentificadorCep;
   institucion_prefijo: string;
   institucion_clave: string;
   institucion_nombre: string;
@@ -59,6 +62,7 @@ export type MultiClabeItem = {
 export type RegistrarMultiClabePayload = {
   clabe: string;
   cuenta_rmv: string;
+  institucion?: string;
   alias?: string;
 };
 
@@ -71,6 +75,7 @@ export type ComprobanteCep = {
   institucion_receptora: string;
   clabe_beneficiaria_mascara: string;
   cuenta_rmv_acreditada: string;
+  tipo_identificador?: TipoIdentificadorCep;
   saldo_anterior?: string;
   nuevo_saldo?: string;
   tiene_sello_digital: boolean;

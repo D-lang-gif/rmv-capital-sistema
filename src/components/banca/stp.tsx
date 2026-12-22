@@ -251,6 +251,20 @@ export function StpSpei() {
   );
 }
 
+function luhnValida16(num: string): boolean {
+  if (!/^\d{16}$/.test(num)) return false;
+  let total = 0;
+  for (let i = 0; i < 16; i++) {
+    let d = Number(num[15 - i]);
+    if (i % 2 === 1) {
+      d *= 2;
+      if (d > 9) d -= 9;
+    }
+    total += d;
+  }
+  return total % 10 === 0;
+}
+
 function ValidadorCepMultiClabe() {
   const token = tokenApi();
   const [clabes, setClabes] = useState<MultiClabeItem[]>([]);
@@ -260,6 +274,7 @@ function ValidadorCepMultiClabe() {
   const [errCep, setErrCep] = useState<string | null>(null);
 
   const [clabeInput, setClabeInput] = useState("");
+  const [instInput, setInstInput] = useState("");
   const [cuentaRmvInput, setCuentaRmvInput] = useState("");
   const [aliasInput, setAliasInput] = useState("");
 
@@ -267,11 +282,17 @@ function ValidadorCepMultiClabe() {
   const [resultadoXml, setResultadoXml] = useState<ComprobanteCep | null>(null);
   const [errorXml, setErrorXml] = useState<string | null>(null);
 
-  const clabeOk = clabeValida(clabeInput);
+  const esClabe18 = clabeInput.length === 18;
+  const esTarjeta16 = clabeInput.length === 16;
+  const clabeOk = esClabe18 && clabeValida(clabeInput);
+  const tarjetaOk = esTarjeta16 && luhnValida16(clabeInput);
+  const identValido = clabeOk || (tarjetaOk && Boolean(instInput));
+
   const instDetectada = useMemo(() => {
+    if (!esClabe18) return null;
     const clave = institucionDeClabe(clabeInput);
     return clave ? INSTITUCIONES.find((i) => i.clave === clave) ?? null : null;
-  }, [clabeInput]);
+  }, [clabeInput, esClabe18]);
 
   const cargarCep = useCallback(async () => {
     const t = tokenApi();
@@ -297,19 +318,21 @@ function ValidadorCepMultiClabe() {
     e.preventDefault();
     const t = tokenApi();
     if (!t) { void popupAviso("Multi-CLABE", "Conecta tu servidor en Banca → Servidor.", "warning"); return; }
-    if (!clabeOk) { void popupAviso("Multi-CLABE", "La CLABE de 18 dígitos no es válida.", "warning"); return; }
+    if (!clabeOk && !tarjetaOk) { void popupAviso("Multi-CLABE", "Ingresa una CLABE válida de 18 dígitos o una tarjeta/cuenta válida de 16 dígitos.", "warning"); return; }
+    if (tarjetaOk && !instInput) { void popupAviso("Multi-CLABE", "Selecciona la institución para la tarjeta/cuenta de 16 dígitos.", "warning"); return; }
     if (!cuentaRmvInput.trim()) { void popupAviso("Multi-CLABE", "Ingresa el número de cuenta RMV.", "warning"); return; }
     setBusyCep(true);
     try {
       await registrarMultiClabe(t, {
         clabe: clabeInput,
         cuenta_rmv: cuentaRmvInput.trim(),
+        institucion: tarjetaOk ? instInput : undefined,
         alias: aliasInput.trim() || undefined,
       });
       setClabeInput("");
       setAliasInput("");
       await cargarCep();
-      void popupAviso("Multi-CLABE", "CLABE vinculada y cifrada correctamente.", "info");
+      void popupAviso("Multi-CLABE", "Cuenta/CLABE vinculada y cifrada correctamente.", "info");
     } catch (e) {
       void popupAviso("Multi-CLABE", mensajeError(e), "error");
     } finally {
@@ -361,7 +384,7 @@ function ValidadorCepMultiClabe() {
   return (
     <Card>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <Titulo icon={<ShieldCheck />} sub="Vinculación cifrada de CLABEs (ASP Integra, Arcus, Afirme, Banorte, BBVA, STP) y reflejo automático por comprobante XML CEP">
+        <Titulo icon={<ShieldCheck />} sub="Vinculación cifrada de CLABE (18) o Tarjeta/Cuenta (16) y reflejo automático por comprobante XML CEP">
           Validador XML CEP y Multi-CLABE
         </Titulo>
         <button type="button" onClick={() => void cargarCep()} disabled={cargandoCep || !token} className="rounded-lg border border-border p-2 text-fg-muted hover:text-fg disabled:opacity-40" aria-label="Actualizar CEP">
@@ -379,18 +402,22 @@ function ValidadorCepMultiClabe() {
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-4">
           <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-fg-muted uppercase">
-            <Link2 className="size-3.5 text-accent" /> Registro Multi-CLABE
+            <Link2 className="size-3.5 text-accent" /> Registro Multi-CLABE / Tarjeta 16
           </p>
           <form onSubmit={vincularClabe} className="grid gap-3 sm:grid-cols-2">
             <Campo
-              label="CLABE (18 dígitos)"
+              label="CLABE (18) o Tarjeta (16)"
               htmlFor="cep-clabe"
               hint={
-                clabeInput.length === 18
+                esClabe18
                   ? clabeOk
-                    ? <span className="text-accent">{instDetectada ? `Válida · ${instDetectada.clave} ${instDetectada.nombre}` : "CLABE válida"}</span>
-                    : <span className="text-red-400">Dígito verificador incorrecto</span>
-                  : `${clabeInput.length}/18 dígitos`
+                    ? <span className="text-accent">{instDetectada ? `CLABE válida · ${instDetectada.clave} ${instDetectada.nombre}` : "CLABE válida"}</span>
+                    : <span className="text-red-400">Dígito verificador Banxico incorrecto</span>
+                  : esTarjeta16
+                    ? tarjetaOk
+                      ? <span className="text-accent">Tarjeta/cuenta 16 dígitos válida (Luhn)</span>
+                      : <span className="text-red-400">Dígito verificador Luhn incorrecto</span>
+                    : `${clabeInput.length} dígitos (16 tarjeta o 18 CLABE)`
               }
             >
               <input
@@ -410,6 +437,14 @@ function ValidadorCepMultiClabe() {
                 onChange={(e) => setCuentaRmvInput(e.target.value)}
               />
             </Campo>
+            {esTarjeta16 && (
+              <Campo label="Institución (para 16 dígitos)" htmlFor="cep-inst" className="sm:col-span-2">
+                <select id="cep-inst" className={inputCls} value={instInput} onChange={(e) => setInstInput(e.target.value)}>
+                  <option value="">Selecciona institución…</option>
+                  {INSTITUCIONES.map((i) => <option key={i.clave} value={i.clave}>{i.clave} · {i.nombre}</option>)}
+                </select>
+              </Campo>
+            )}
             <Campo label="Alias (opcional)" htmlFor="cep-alias" className="sm:col-span-2">
               <input
                 id="cep-alias"
@@ -421,31 +456,31 @@ function ValidadorCepMultiClabe() {
               />
             </Campo>
             <div className="sm:col-span-2">
-              <BotonShimmer type="submit" disabled={busyCep || !token || !clabeOk || !cuentaRmvInput.trim()}>
-                <Link2 /> Vincular CLABE
+              <BotonShimmer type="submit" disabled={busyCep || !token || !identValido || !cuentaRmvInput.trim()}>
+                <Link2 /> Vincular cuenta / CLABE
               </BotonShimmer>
             </div>
           </form>
 
           {cargandoCep ? (
-            <p className="text-xs text-fg-muted">Cargando CLABEs…</p>
+            <p className="text-xs text-fg-muted">Cargando vínculos…</p>
           ) : clabes.length === 0 ? (
-            <p className="text-xs text-fg-muted">Sin CLABEs vinculadas todavía.</p>
+            <p className="text-xs text-fg-muted">Sin CLABEs o tarjetas vinculadas todavía.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="text-[11px] tracking-wide text-fg-muted uppercase">
-                  <tr><th className="py-1.5 pr-2">Institución</th><th className="pr-2">CLABE</th><th className="pr-2">Cuenta RMV</th><th className="pr-2">Alias</th><th /></tr>
+                  <tr><th className="py-1.5 pr-2">Institución</th><th className="pr-2">Identificador</th><th className="pr-2">Cuenta RMV</th><th className="pr-2">Alias</th><th /></tr>
                 </thead>
                 <tbody>
                   {clabes.map((c) => (
                     <tr key={c.id} className="border-t border-border">
                       <td className="py-1.5 pr-2 font-medium">{c.institucion_nombre}<div className="font-mono text-[10px] text-fg-muted">{c.institucion_clave}</div></td>
-                      <td className="pr-2 font-mono">{c.clabe_mascara}</td>
+                      <td className="pr-2 font-mono">{c.clabe_mascara}<div className="text-[10px] text-fg-muted">{c.tipo_identificador === "tarjeta_16" ? "Tarjeta 16" : "CLABE 18"}</div></td>
                       <td className="pr-2 font-mono">{c.cuenta_rmv}</td>
                       <td className="pr-2 text-fg-muted">{c.alias || "—"}</td>
                       <td className="py-1.5 text-right">
-                        <button type="button" disabled={busyCep} onClick={() => void borrarClabe(c.id)} className="rounded p-1 text-fg-muted hover:text-red-400 disabled:opacity-40" aria-label="Eliminar CLABE">
+                        <button type="button" disabled={busyCep} onClick={() => void borrarClabe(c.id)} className="rounded p-1 text-fg-muted hover:text-red-400 disabled:opacity-40" aria-label="Eliminar vínculo">
                           <Trash2 className="size-3.5" />
                         </button>
                       </td>
@@ -534,4 +569,3 @@ function ValidadorCepMultiClabe() {
     </Card>
   );
 }
-
