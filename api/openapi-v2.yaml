@@ -172,7 +172,7 @@ components:
           type: array
           items:
             type: string
-            enum: [cash:read, cash:write, cash:reconcile, webhooks:write, services:read]
+            enum: [cash:read, cash:write, cash:approve, cash:reconcile, webhooks:write, services:read]
         webhook_url:
           type: string
           format: uri

@@ -129,11 +129,56 @@ class TestCashV201Contract(unittest.TestCase):
         self.assertEqual(r_out.status_code, 201)
         out_id = r_out.get_json()["cash_id"]
 
+        # Separacion creacion/aprobacion: el servicio con solo cash:write no puede confirmar
+        r_cf_denied = self.client.post(
+            f"/api/v2/cash/{out_id}/confirm",
+            headers={**svc_headers, "Idempotency-Key": "idem-out-cf-deny-01"},
+        )
+        self.assertEqual(r_cf_denied.status_code, 403)
+        self.assertEqual(r_cf_denied.get_json()["code"], "INSUFFICIENT_SCOPE")
+
+        # El admin registra un aprobador con cash:approve
+        r_ap = self.client.post(
+            "/api/v2/services/register",
+            headers={**self.admin_headers, "Idempotency-Key": "idem-reg-aprob-0001"},
+            json={"name": "aprobador-caja", "scopes": ["cash:read", "cash:approve"], "environment": "sandbox"},
+        )
+        self.assertEqual(r_ap.status_code, 201)
+        aprob = r_ap.get_json()
+        aprob_headers = {"X-Service-Key": aprob["api_key"]}
+
         r_cf = self.client.post(
             f"/api/v2/cash/{out_id}/confirm",
-            headers={**svc_headers, "Idempotency-Key": "idem-out-cf-0001"},
+            headers={**aprob_headers, "Idempotency-Key": "idem-out-cf-0001"},
         )
         self.assertEqual(r_cf.status_code, 200)
+
+        # auto_settle arriba del monto bajo queda pending
+        r_big = self.client.post(
+            "/api/v2/cash/out",
+            headers={**svc_headers, "Idempotency-Key": "idem-out-big-0001"},
+            json={"account_id": a1, "amount_minor": 50000, "currency": "MXN", "channel": "internal", "auto_settle": True},
+        )
+        self.assertEqual(r_big.status_code, 201)
+        self.assertEqual(r_big.get_json()["status"], "pending")
+        self.assertTrue(r_big.get_json()["auto_settle_blocked"])
+
+        # auto_settle de monto bajo si se liquida
+        r_small = self.client.post(
+            "/api/v2/cash/out",
+            headers={**svc_headers, "Idempotency-Key": "idem-out-small-001"},
+            json={"account_id": a1, "amount_minor": 1000, "currency": "MXN", "channel": "internal", "auto_settle": True},
+        )
+        self.assertEqual(r_small.status_code, 201)
+        self.assertEqual(r_small.get_json()["status"], "settled")
+
+        # webhook_secret cifrado en reposo
+        import sqlite3
+        con = sqlite3.connect(os.environ["RMV_DB_PATH"])
+        stored = con.execute("SELECT webhook_secret FROM v2_services WHERE service_id = ?", (svc["service_id"],)).fetchone()[0]
+        con.close()
+        self.assertTrue(stored.startswith("enc:"))
+        self.assertNotIn(svc["webhook_secret"], stored)
 
         r_rev = self.client.post(
             f"/api/v2/cash/{out_id}/reverse",

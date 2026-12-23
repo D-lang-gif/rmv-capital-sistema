@@ -15,7 +15,7 @@ from functools import wraps
 from flask import jsonify, request, g
 
 _CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
-_VALID_SCOPES = {"cash:read", "cash:write", "cash:reconcile", "webhooks:write", "services:read"}
+_VALID_SCOPES = {"cash:read", "cash:write", "cash:approve", "cash:reconcile", "webhooks:write", "services:read"}
 _VALID_CHANNELS = {"spei", "atm", "oxxo", "internal", "pasarela"}
 _VALID_CURRENCIES = {"MXN", "USD"}
 
@@ -24,6 +24,8 @@ if RMV_CASH_ENV not in ("sandbox", "live"):
     RMV_CASH_ENV = "sandbox"
 
 RMV_CASH_MAX_OUT_MINOR = int(os.environ.get("RMV_CASH_MAX_OUT_MINOR", "5000000"))  # 50,000.00 MXN
+# Monto maximo (centavos) que cash/out puede liquidar solo con auto_settle; arriba queda pending hasta /confirm
+RMV_CASH_AUTO_SETTLE_MAX_MINOR = int(os.environ.get("RMV_CASH_AUTO_SETTLE_MAX_MINOR", "10000"))  # 100.00 MXN
 RMV_CASH_WEBHOOK_WINDOW_SEC = int(os.environ.get("RMV_CASH_WEBHOOK_WINDOW_SEC", "300"))
 RMV_TREASURY_ACC = "rmv_acc_00000000000000000000000000"
 
@@ -195,6 +197,24 @@ def _init_cash_v2_tables(db=None):
 
 
 _init_cash_v2_tables()
+
+
+def _begin_immediate(db):
+    """Toma el candado de escritura de SQLite antes de leer saldo y asentar (evita doble gasto)."""
+    if db.in_transaction:
+        db.commit()
+    db.execute("BEGIN IMMEDIATE")
+
+
+def _seal_secret(secret):
+    """Cifra webhook_secret en reposo con el AES de la API."""
+    return "enc:" + encrypt(secret)
+
+
+def _open_secret(stored):
+    if isinstance(stored, str) and stored.startswith("enc:"):
+        return decrypt(stored[4:])
+    return stored
 
 
 def _v2_auth(required_scope=None, admin_only=False):
@@ -404,7 +424,7 @@ def v2_services_register():
         """INSERT INTO v2_services
            (service_id, name, scopes, webhook_url, environment, key_prefix, key_hash, webhook_secret, active, created_by, created_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)""",
-        (service_id, name, json.dumps(scopes), webhook_url, req_env, prefix, _sha256_hex(raw_key), webhook_secret, g.actor, _now_iso()),
+        (service_id, name, json.dumps(scopes), webhook_url, req_env, prefix, _sha256_hex(raw_key), _seal_secret(webhook_secret), g.actor, _now_iso()),
     )
     _record_event(db, "service.registered", {"service_id": service_id, "name": name, "scopes": scopes, "environment": req_env}, service_id=service_id)
     db.commit()
@@ -452,7 +472,7 @@ def v2_webhooks_inbound():
 
     raw_body = request.get_data(as_text=True) or ""
     expected = hmac.new(
-        row["webhook_secret"].encode("utf-8"),
+        _open_secret(row["webhook_secret"]).encode("utf-8"),
         f"{ts_str}.{raw_body}".encode("utf-8"),
         hashlib.sha256,
     ).hexdigest()
@@ -545,8 +565,10 @@ def v2_cash_in():
         return _v2_error("currency o channel inválido", "INVALID_PARAMS", 400)
 
     db = get_db()
+    _begin_immediate(db)
     acc = db.execute("SELECT * FROM v2_accounts WHERE account_id = ? AND status = 'active'", (acc_id,)).fetchone()
     if not acc:
+        db.rollback()
         return _v2_error("cuenta destino no encontrada o inactiva", "ACCOUNT_NOT_FOUND", 404)
 
     cash_id = _new_id("rmv_cash")
@@ -601,6 +623,10 @@ def v2_cash_out():
 
     if not acc_id or amount_minor is None:
         return _v2_error("account_id y amount_minor (entero >= 1, sin flotantes) obligatorios", "INVALID_AMOUNT", 400)
+    auto_settle_blocked = False
+    if auto_settle and amount_minor > RMV_CASH_AUTO_SETTLE_MAX_MINOR:
+        auto_settle = False
+        auto_settle_blocked = True
     if currency not in _VALID_CURRENCIES or channel not in _VALID_CHANNELS:
         return _v2_error("currency o channel inválido", "INVALID_PARAMS", 400)
     if amount_minor > RMV_CASH_MAX_OUT_MINOR:
@@ -611,12 +637,15 @@ def v2_cash_out():
         )
 
     db = get_db()
+    _begin_immediate(db)
     acc = db.execute("SELECT * FROM v2_accounts WHERE account_id = ? AND status = 'active'", (acc_id,)).fetchone()
     if not acc:
+        db.rollback()
         return _v2_error("cuenta origen no encontrada o inactiva", "ACCOUNT_NOT_FOUND", 404)
 
     bal = _account_balance_minor(db, acc_id)
     if bal < amount_minor:
+        db.rollback()
         return _v2_error("saldo insuficiente", "INSUFFICIENT_FUNDS", 422, {"available_minor": bal})
 
     cash_id = _new_id("rmv_cash")
@@ -638,7 +667,7 @@ def v2_cash_out():
     db.commit()
 
     bal_after = _account_balance_minor(db, acc_id)
-    return _v2_json({
+    out_resp = {
         "cash_id": cash_id,
         "environment": RMV_CASH_ENV,
         "idempotency_key": g.idempotency_key,
@@ -652,7 +681,14 @@ def v2_cash_out():
         "balance_after_decimal": _minor_to_decimal_str(bal_after),
         "ledger_entries": ledger_entries,
         "created_at": now,
-    }, 201)
+    }
+    if auto_settle_blocked:
+        out_resp["auto_settle_blocked"] = True
+        out_resp["notice"] = (
+            f"auto_settle desactivado arriba de {_minor_to_decimal_str(RMV_CASH_AUTO_SETTLE_MAX_MINOR)} {currency}; "
+            "queda pending hasta que un aprobador con cash:approve lo confirme."
+        )
+    return _v2_json(out_resp, 201)
 
 
 @app.route("/api/v2/cash/transfer", methods=["POST"])
@@ -675,15 +711,19 @@ def v2_cash_transfer():
         return _v2_error("la cuenta origen y destino no pueden ser iguales", "SAME_ACCOUNT", 400)
 
     db = get_db()
+    _begin_immediate(db)
     a1 = db.execute("SELECT * FROM v2_accounts WHERE account_id = ? AND status = 'active'", (from_acc,)).fetchone()
     a2 = db.execute("SELECT * FROM v2_accounts WHERE account_id = ? AND status = 'active'", (to_acc,)).fetchone()
     if not a1 or not a2:
+        db.rollback()
         return _v2_error("cuenta origen o destino no encontrada o inactiva", "ACCOUNT_NOT_FOUND", 404)
     if a1["currency"] != a2["currency"] or a1["currency"] != currency:
+        db.rollback()
         return _v2_error("las cuentas deben coincidir en moneda", "CURRENCY_MISMATCH", 422)
 
     bal = _account_balance_minor(db, from_acc)
     if bal < amount_minor:
+        db.rollback()
         return _v2_error("saldo insuficiente", "INSUFFICIENT_FUNDS", 422, {"available_minor": bal})
 
     cash_id = _new_id("rmv_cash")
@@ -724,19 +764,23 @@ def v2_cash_transfer():
 
 
 @app.route("/api/v2/cash/<cash_id>/confirm", methods=["POST"])
-@_v2_auth(required_scope="cash:write")
+@_v2_auth(required_scope="cash:approve")
 @_idempotent_required
 def v2_cash_confirm(cash_id):
     db = get_db()
+    _begin_immediate(db)
     m = db.execute("SELECT * FROM v2_cash_movements WHERE cash_id = ?", (cash_id,)).fetchone()
     if not m:
+        db.rollback()
         return _v2_error("movimiento no encontrado", "MOVEMENT_NOT_FOUND", 404)
     if m["status"] != "pending":
+        db.rollback()
         return _v2_error(f"solo se confirman movimientos pending (actual: {m['status']})", "INVALID_STATE", 409)
 
     if m["kind"] == "cash_out":
         bal = _account_balance_minor(db, m["from_account"])
         if bal < m["amount_minor"]:
+            db.rollback()
             return _v2_error("saldo insuficiente al confirmar", "INSUFFICIENT_FUNDS", 422, {"available_minor": bal})
 
     now = _now_iso()
@@ -769,10 +813,13 @@ def v2_cash_reverse(cash_id):
         return _v2_error("reason obligatorio (3-200 caracteres)", "INVALID_REASON", 400)
 
     db = get_db()
+    _begin_immediate(db)
     m = db.execute("SELECT * FROM v2_cash_movements WHERE cash_id = ?", (cash_id,)).fetchone()
     if not m:
+        db.rollback()
         return _v2_error("movimiento no encontrado", "MOVEMENT_NOT_FOUND", 404)
     if m["status"] == "reversed":
+        db.rollback()
         return _v2_error("el movimiento ya fue revertido", "ALREADY_REVERSED", 409)
 
     now = _now_iso()
