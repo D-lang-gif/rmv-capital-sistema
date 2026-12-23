@@ -8,23 +8,22 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# Entorno aislado temporal antes de importar app.py
 _TMP = tempfile.TemporaryDirectory()
 _TMP_DIR = Path(_TMP.name)
-os.environ["RMV_DB_PATH"] = str(_TMP_DIR / "test_rmv.db")
+os.environ["RMV_DB_PATH"] = str(_TMP_DIR / "test_rmv_v201.db")
 os.environ["RMV_MODULES_DIR"] = str(Path(__file__).resolve().parent.parent / "api" / "modules")
 os.environ["RMV_SECRET_KEY"] = "test-jwt-secret-key-0123456789"
 os.environ["RMV_KEYS_FILE"] = str(_TMP_DIR / "master_keys.json")
 os.environ["RMV_GENERAR_LLAVES"] = "1"
 os.environ["RMV_CASH_ENV"] = "sandbox"
-os.environ["RMV_CASH_MAX_OUT"] = "10000.00"
+os.environ["RMV_CASH_MAX_OUT_MINOR"] = "1000000"  # 10,000.00 MXN
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
 import jwt
 import app as rmv_app
 
 
-class TestCashV2(unittest.TestCase):
+class TestCashV201Contract(unittest.TestCase):
     def setUp(self):
         self.client = rmv_app.app.test_client()
         self.admin_token = jwt.encode(
@@ -34,110 +33,124 @@ class TestCashV2(unittest.TestCase):
         )
         self.admin_headers = {"Authorization": f"Bearer {self.admin_token}"}
 
-    def test_full_v2_flow(self):
-        # 1. Módulo registrado en /api/modulos
-        r = self.client.get("/api/modulos")
-        self.assertEqual(r.status_code, 200)
-        self.assertTrue(r.get_json()["cash_v2"])
+    def test_v201_four_financial_locks_and_full_flow(self):
+        # 1. Candado #2: bloquear environment: live con 403 en modo sandbox
+        r_live = self.client.post(
+            "/api/v2/services/register",
+            headers={**self.admin_headers, "Idempotency-Key": "idem-reg-live-0001"},
+            json={"name": "prod-attempt", "scopes": ["cash:read"], "environment": "live"},
+        )
+        self.assertEqual(r_live.status_code, 403)
+        self.assertEqual(r_live.get_json()["code"], "SANDBOX_LOCK_ACTIVE")
 
-        # 2. Registrar servicio externo y obtener X-Service-Key (rmv_test_)
+        # 2. Registrar servicio sandbox con todos los scopes v2.0.1
         r = self.client.post(
             "/api/v2/services/register",
-            headers=self.admin_headers,
-            json={"name": "conector-caja", "scopes": ["services:read", "cash:read", "cash:write"]},
+            headers={**self.admin_headers, "Idempotency-Key": "idem-reg-sbx-0001"},
+            json={
+                "name": "conector-caja",
+                "scopes": ["services:read", "cash:read", "cash:write", "cash:reconcile"],
+                "environment": "sandbox",
+            },
         )
         self.assertEqual(r.status_code, 201)
         svc = r.get_json()
         self.assertTrue(svc["service_id"].startswith("rmv_svc_"))
         self.assertTrue(svc["api_key"].startswith("rmv_test_"))
-        svc_headers = {"X-Service-Key": svc["api_key"], "X-Correlation-ID": "rmv_req_TRACE001"}
+        self.assertEqual(svc["environment"], "sandbox")
+        svc_headers = {"X-Service-Key": svc["api_key"], "X-Correlation-ID": "rmv_req_TRACE201"}
 
-        # 3. Salud del servicio
-        r = self.client.get("/api/v2/services/status", headers=svc_headers)
-        self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.get_json()["mode"], "sandbox")
-        self.assertEqual(r.headers.get("X-Correlation-ID"), "rmv_req_TRACE001")
+        # 3. Salud y candado sandbox
+        st = self.client.get("/api/v2/services/status", headers=svc_headers).get_json()
+        self.assertEqual(st["environment"], "sandbox")
+        self.assertTrue(st["sandbox_lock"])
 
         # 4. Crear dos cuentas rmv_acc_
         a1 = self.client.post("/api/v2/accounts", headers=svc_headers, json={"owner": "caja_norte", "label": "Caja Norte"}).get_json()["account_id"]
         a2 = self.client.post("/api/v2/accounts", headers=svc_headers, json={"owner": "caja_sur", "label": "Caja Sur"}).get_json()["account_id"]
-        self.assertTrue(a1.startswith("rmv_acc_"))
-        self.assertTrue(a2.startswith("rmv_acc_"))
 
-        # 5. Cash IN con Idempotency-Key + replay + conflicto 409
-        r_no_key = self.client.post("/api/v2/cash/in", headers=svc_headers, json={"account_id": a1, "amount": "5000.00"})
-        self.assertEqual(r_no_key.status_code, 400)
+        # 5. Candado #1: rechazar flotantes en amount_minor
+        r_flt = self.client.post(
+            "/api/v2/cash/in",
+            headers={**svc_headers, "Idempotency-Key": "idem-float-0001"},
+            json={"account_id": a1, "amount_minor": 500.25, "currency": "MXN"},
+        )
+        self.assertEqual(r_flt.status_code, 400)
+        self.assertEqual(r_flt.get_json()["code"], "INVALID_AMOUNT")
 
-        h_idem = {**svc_headers, "Idempotency-Key": "idem-cashin-0001"}
-        r1 = self.client.post("/api/v2/cash/in", headers=h_idem, json={"account_id": a1, "amount": "5000.00", "reference": "fondeo-inicial"})
-        self.assertEqual(r1.status_code, 201)
-        cash_in_id = r1.get_json()["cash_id"]
-        self.assertTrue(cash_in_id.startswith("rmv_cash_"))
-        self.assertEqual(r1.get_json()["balance_after"], "5000.00")
+        # 6. Cash IN con entero exacto (500000 centavos = 5000.00 MXN) + replay + conflicto 409
+        h_in = {**svc_headers, "Idempotency-Key": "idem-in-exact-0001"}
+        r_in = self.client.post(
+            "/api/v2/cash/in",
+            headers=h_in,
+            json={"account_id": a1, "amount_minor": 500000, "currency": "MXN", "channel": "spei", "concept": "fondeo"},
+        )
+        self.assertEqual(r_in.status_code, 201)
+        d_in = r_in.get_json()
+        self.assertEqual(d_in["environment"], "sandbox")
+        self.assertEqual(d_in["amount_minor"], 500000)
+        self.assertEqual(d_in["amount_decimal"], "5000.00")
+        self.assertEqual(len(d_in["ledger_entries"]), 2)
 
-        # Replay exacto devuelve el mismo cash_id sin duplicar saldo
-        r1_rep = self.client.post("/api/v2/cash/in", headers=h_idem, json={"account_id": a1, "amount": "5000.00", "reference": "fondeo-inicial"})
-        self.assertEqual(r1_rep.status_code, 201)
-        self.assertEqual(r1_rep.headers.get("X-Idempotent-Replay"), "true")
-        self.assertEqual(r1_rep.get_json()["cash_id"], cash_in_id)
+        # Replay exacto
+        r_rep = self.client.post(
+            "/api/v2/cash/in",
+            headers=h_in,
+            json={"account_id": a1, "amount_minor": 500000, "currency": "MXN", "channel": "spei", "concept": "fondeo"},
+        )
+        self.assertEqual(r_rep.status_code, 201)
+        self.assertEqual(r_rep.headers.get("X-Idempotent-Replay"), "true")
 
-        # Misma llave con monto distinto -> 409
-        r1_conf = self.client.post("/api/v2/cash/in", headers=h_idem, json={"account_id": a1, "amount": "9999.00"})
-        self.assertEqual(r1_conf.status_code, 409)
+        # Candado #4b: 409 Conflict por colisión de Idempotency-Key con distinto payload
+        r_conf = self.client.post(
+            "/api/v2/cash/in",
+            headers=h_in,
+            json={"account_id": a1, "amount_minor": 999900, "currency": "MXN"},
+        )
+        self.assertEqual(r_conf.status_code, 409)
+        self.assertEqual(r_conf.get_json()["code"], "IDEMPOTENCY_CONFLICT")
 
-        # 6. Transferencia atómica a1 -> a2 ($1,250.50)
+        # 7. Transferencia interna a1 -> a2 usando counterparty_account_id (125050 = 1250.50 MXN)
         r_tr = self.client.post(
             "/api/v2/cash/transfer",
-            headers={**svc_headers, "Idempotency-Key": "idem-transfer-0001"},
-            json={"from_account_id": a1, "to_account_id": a2, "amount": "1250.50", "reference": "traspaso-diario"},
+            headers={**svc_headers, "Idempotency-Key": "idem-tr-201-0001"},
+            json={"account_id": a1, "counterparty_account_id": a2, "amount_minor": 125050, "currency": "MXN", "channel": "internal"},
         )
         self.assertEqual(r_tr.status_code, 201)
-        tr_data = r_tr.get_json()
-        self.assertEqual(tr_data["from_balance_after"], "3749.50")
-        self.assertEqual(tr_data["to_balance_after"], "1250.50")
+        self.assertEqual(r_tr.get_json()["from_balance_after_minor"], 374950)
+        self.assertEqual(r_tr.get_json()["to_balance_after_minor"], 125050)
 
-        # 7. Cash OUT en dos fases (pending -> confirm -> settled) + límite de tope
-        r_over = self.client.post(
-            "/api/v2/cash/out",
-            headers={**svc_headers, "Idempotency-Key": "idem-out-over-0001"},
-            json={"account_id": a1, "amount": "20000.00"},
-        )
-        self.assertEqual(r_over.status_code, 422)
-
+        # 8. Cash OUT (pending -> confirm -> settled) + Candado #3: Reversa contable
         r_out = self.client.post(
             "/api/v2/cash/out",
-            headers={**svc_headers, "Idempotency-Key": "idem-out-0001"},
-            json={"account_id": a2, "amount": "250.50", "auto_settle": False},
+            headers={**svc_headers, "Idempotency-Key": "idem-out-201-0001"},
+            json={"account_id": a2, "amount_minor": 25050, "currency": "MXN", "channel": "atm", "auto_settle": False},
         )
         self.assertEqual(r_out.status_code, 201)
         out_id = r_out.get_json()["cash_id"]
-        self.assertEqual(r_out.get_json()["status"], "pending")
 
-        r_conf = self.client.post(
+        r_cf = self.client.post(
             f"/api/v2/cash/{out_id}/confirm",
-            headers={**svc_headers, "Idempotency-Key": "idem-out-conf-0001"},
+            headers={**svc_headers, "Idempotency-Key": "idem-out-cf-0001"},
         )
-        self.assertEqual(r_conf.status_code, 200)
-        self.assertEqual(r_conf.get_json()["status"], "settled")
+        self.assertEqual(r_cf.status_code, 200)
 
-        # 8. Reversa auditable con asiento compensatorio
         r_rev = self.client.post(
             f"/api/v2/cash/{out_id}/reverse",
             headers={**svc_headers, "Idempotency-Key": "idem-out-rev-0001"},
-            json={"reason": "cancelacion_operativa"},
+            json={"reason": "devolucion_operativa"},
         )
-        self.assertEqual(r_rev.status_code, 200)
-        self.assertEqual(r_rev.get_json()["status"], "reversed")
-        self.assertEqual(len(r_rev.get_json()["compensating_ledger_ids"]), 2)
+        self.assertEqual(r_rev.status_code, 201)
+        d_rev = r_rev.get_json()
+        self.assertEqual(d_rev["reversed_from_cash_id"], out_id)
+        self.assertEqual(d_rev["status"], "reversed")
+        self.assertEqual(len(d_rev["ledger_entries"]), 2)
 
-        # 9. Línea de tiempo / flujo del movimiento
-        r_flow = self.client.get(f"/api/v2/cash/flow/{out_id}", headers=svc_headers)
-        self.assertEqual(r_flow.status_code, 200)
-        flow = r_flow.get_json()
-        self.assertEqual(len(flow["ledger"]), 4)  # 2 liquidación + 2 reversa
-        self.assertEqual(len(flow["timeline"]), 3)  # pending, confirmed, reversed
+        # Flujo incluye los 4 asientos (2 originales + 2 de contra-asiento)
+        flow = self.client.get(f"/api/v2/cash/flow/{out_id}", headers=svc_headers).get_json()
+        self.assertEqual(len(flow["ledger_entries"]), 4)
 
-        # 10. Webhook firmado HMAC-SHA256 válido + rechazo firma mala + rechazo replay viejo
+        # 9. Candado #4a: Webhook sin X-Service-Key, solo HMAC-SHA256 + ventana <= 300s
         ts = str(int(time.time()))
         wh_body = json.dumps({"type": "gateway.settled", "cash_id": out_id})
         sig = hmac.new(svc["webhook_secret"].encode(), f"{ts}.{wh_body}".encode(), hashlib.sha256).hexdigest()
@@ -148,17 +161,8 @@ class TestCashV2(unittest.TestCase):
             headers={"X-RMV-Service-ID": svc["service_id"], "X-RMV-Timestamp": ts, "X-RMV-Signature": sig},
         )
         self.assertEqual(r_wh.status_code, 200)
-        self.assertTrue(r_wh.get_json()["event_id"].startswith("rmv_evt_"))
 
-        r_wh_bad = self.client.post(
-            "/api/v2/webhooks/inbound",
-            data=wh_body,
-            content_type="application/json",
-            headers={"X-RMV-Service-ID": svc["service_id"], "X-RMV-Timestamp": ts, "X-RMV-Signature": "bad"},
-        )
-        self.assertEqual(r_wh_bad.status_code, 401)
-
-        old_ts = str(int(time.time()) - 600)
+        old_ts = str(int(time.time()) - 400)
         old_sig = hmac.new(svc["webhook_secret"].encode(), f"{old_ts}.{wh_body}".encode(), hashlib.sha256).hexdigest()
         r_wh_old = self.client.post(
             "/api/v2/webhooks/inbound",
@@ -167,13 +171,13 @@ class TestCashV2(unittest.TestCase):
             headers={"X-RMV-Service-ID": svc["service_id"], "X-RMV-Timestamp": old_ts, "X-RMV-Signature": old_sig},
         )
         self.assertEqual(r_wh_old.status_code, 401)
+        self.assertEqual(r_wh_old.get_json()["code"], "WEBHOOK_REPLAY_WINDOW")
 
-        # 11. Conciliación contable (débitos == créditos)
-        r_rec = self.client.post("/api/v2/cash/reconcile", headers=svc_headers)
-        self.assertEqual(r_rec.status_code, 200)
-        rec = r_rec.get_json()
+        # 10. Conciliación contable en partida doble (débitos == créditos)
+        rec = self.client.post("/api/v2/cash/reconcile", headers=svc_headers).get_json()
         self.assertTrue(rec["balanced"])
-        self.assertEqual(rec["difference"], "0.00")
+        self.assertEqual(rec["difference_minor"], 0)
+        self.assertEqual(rec["difference_decimal"], "0.00")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,376 @@
+openapi: 3.1.0
+info:
+  title: RMV Capital API v2 — Flujo, Conexiones y Movimiento Cash
+  version: 2.0.1
+  description: >
+    Contrato v2 para RMV Capital sobre la API existente (`api/app.py` y
+    `api/modules/pasarela.py`) sin romper endpoints previos. Incluye
+    identificadores prefijados con ULID ordenable, montos exactos en centavos
+    (`amount_minor` entero, sin punto flotante), idempotencia obligatoria con
+    detección de conflicto (409), partida doble auditable con reversa contable,
+    candado estricto de `sandbox`, estado de servicios y webhooks firmados HMAC-SHA256.
+servers:
+  - url: https://apibanco.rmvcapital.mx
+    description: Producción (Termux / túnel activo)
+  - url: http://127.0.0.1:5000
+    description: Desarrollo / pruebas locales
+
+security:
+  - ServiceKeyAuth: []
+
+components:
+  securitySchemes:
+    ServiceKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Service-Key
+      description: Llave por servicio (`rmv_test_...` o `rmv_live_...`) con permisos acotados.
+    BearerAdminAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token de sesión de administrador emitido por `/api/login`.
+
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+      description: Clave única por intento de operación. Reutilizarla con payload distinto devuelve 409 Conflict.
+    CorrelationId:
+      name: X-Correlation-ID
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 128
+      description: Identificador de trazabilidad de punta a punta entre servicios.
+
+  responses:
+    IdempotencyConflict:
+      description: Conflicto de idempotencia — `Idempotency-Key` reutilizada con un payload distinto.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    CashStatus:
+      type: string
+      enum: [pending, authorized, settled, reversed, failed]
+
+    EnvironmentMode:
+      type: string
+      enum: [sandbox, live]
+
+    CashMovementRequest:
+      type: object
+      required: [account_id, amount_minor, currency]
+      properties:
+        account_id:
+          type: string
+          pattern: '^rmv_acc_[0-9A-HJKMNP-TV-Z]{26}$'
+        counterparty_account_id:
+          type: string
+          pattern: '^rmv_acc_[0-9A-HJKMNP-TV-Z]{26}$'
+          description: Requerido en `/api/v2/cash/transfer`.
+        amount_minor:
+          type: integer
+          minimum: 1
+          description: Monto exacto en unidades menores (centavos). Nunca usar punto flotante.
+        currency:
+          type: string
+          enum: [MXN, USD]
+          default: MXN
+        channel:
+          type: string
+          enum: [spei, atm, oxxo, internal, pasarela]
+        concept:
+          type: string
+          maxLength: 140
+        external_ref:
+          type: string
+          maxLength: 64
+        metadata:
+          type: object
+          additionalProperties: true
+
+    CashReverseRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 200
+        metadata:
+          type: object
+          additionalProperties: true
+
+    CashMovementResponse:
+      type: object
+      required: [cash_id, environment, status, amount_minor, amount_decimal, currency, ledger_entries, created_at]
+      properties:
+        cash_id:
+          type: string
+          pattern: '^rmv_cash_[0-9A-HJKMNP-TV-Z]{26}$'
+        environment:
+          $ref: '#/components/schemas/EnvironmentMode'
+          description: Siempre `sandbox` mientras el candado de producción esté activo.
+        correlation_id:
+          type: string
+        idempotency_key:
+          type: string
+        status:
+          $ref: '#/components/schemas/CashStatus'
+        amount_minor:
+          type: integer
+          minimum: 1
+        amount_decimal:
+          type: string
+          pattern: '^\d+\.\d{2}$'
+          description: Representación decimal exacta derivada de `amount_minor` (`DECIMAL(18,2)`).
+        currency:
+          type: string
+        reversed_from_cash_id:
+          type: string
+          pattern: '^rmv_cash_[0-9A-HJKMNP-TV-Z]{26}$'
+        ledger_entries:
+          type: array
+          items:
+            type: object
+            required: [ledger_id, account_id, direction, amount_minor]
+            properties:
+              ledger_id:
+                type: string
+                pattern: '^rmv_led_[0-9A-HJKMNP-TV-Z]{26}$'
+              account_id:
+                type: string
+              direction:
+                type: string
+                enum: [debit, credit]
+              amount_minor:
+                type: integer
+                minimum: 1
+        created_at:
+          type: string
+          format: date-time
+
+    ServiceRegisterRequest:
+      type: object
+      required: [name, scopes]
+      properties:
+        name:
+          type: string
+          minLength: 3
+          maxLength: 64
+        scopes:
+          type: array
+          items:
+            type: string
+            enum: [cash:read, cash:write, cash:reconcile, webhooks:write, services:read]
+        webhook_url:
+          type: string
+          format: uri
+        environment:
+          $ref: '#/components/schemas/EnvironmentMode'
+          default: sandbox
+          description: "`live` devuelve 403 mientras el candado de sandbox esté activo sin pasarela regulada."
+
+    ErrorResponse:
+      type: object
+      required: [error, code]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+        correlation_id:
+          type: string
+
+paths:
+  /api/v2/services/status:
+    get:
+      summary: Estado y latencia de conexiones y dependencias
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Salud de base de datos, pasarela, Banxico, túnel y estado del candado sandbox.
+
+  /api/v2/services/register:
+    post:
+      summary: Alta de servicio externo con llave rotativa (`rmv_svc_`)
+      security:
+        - BearerAdminAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceRegisterRequest'
+      responses:
+        '201':
+          description: Servicio registrado con `service_id` (`rmv_svc_...`) y llave inicial.
+        '403':
+          description: "`environment: live` bloqueado por candado de sandbox hasta conectar pasarela regulada."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          $ref: '#/components/responses/IdempotencyConflict'
+
+  /api/v2/webhooks/inbound:
+    post:
+      summary: Recepción de webhook firmado con HMAC-SHA256 y ventana anti-replay (≤ 300 s)
+      security: []
+      parameters:
+        - name: X-RMV-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: Firma HMAC-SHA256 sobre `<timestamp>.<raw_body>`.
+        - name: X-RMV-Timestamp
+          in: header
+          required: true
+          schema:
+            type: integer
+          description: Epoch en segundos; se rechaza si la diferencia supera 300 s.
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Evento validado y registrado (`rmv_evt_...`).
+        '401':
+          description: Firma inválida o timestamp fuera de ventana (≤ 300 s).
+
+  /api/v2/cash/in:
+    post:
+      summary: Entrada o fondeo Cash con idempotencia y partida doble
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CashMovementRequest'
+      responses:
+        '201':
+          description: Movimiento Cash creado en `sandbox`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CashMovementResponse'
+        '409':
+          $ref: '#/components/responses/IdempotencyConflict'
+
+  /api/v2/cash/out:
+    post:
+      summary: Salida o dispersión Cash con tope por operación y doble validación
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CashMovementRequest'
+      responses:
+        '201':
+          description: Dispersión registrada en estado `pending` o `authorized`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CashMovementResponse'
+        '409':
+          $ref: '#/components/responses/IdempotencyConflict'
+
+  /api/v2/cash/transfer:
+    post:
+      summary: Traspaso interno entre cuentas `rmv_acc_` en partida doble
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CashMovementRequest'
+      responses:
+        '201':
+          description: Traspaso liquidado (`settled`) con ambos asientos `rmv_led_`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CashMovementResponse'
+        '409':
+          $ref: '#/components/responses/IdempotencyConflict'
+
+  /api/v2/cash/{cash_id}/reverse:
+    post:
+      summary: Reversa contable en partida doble (nunca borra registros originales)
+      parameters:
+        - name: cash_id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^rmv_cash_[0-9A-HJKMNP-TV-Z]{26}$'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CashReverseRequest'
+      responses:
+        '200':
+          description: Contra-asiento registrado y movimiento marcado como `reversed`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CashMovementResponse'
+        '409':
+          $ref: '#/components/responses/IdempotencyConflict'
+
+  /api/v2/cash/flow/{cash_id}:
+    get:
+      summary: Línea de tiempo auditable de un movimiento Cash (`rmv_cash_`)
+      parameters:
+        - name: cash_id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^rmv_cash_[0-9A-HJKMNP-TV-Z]{26}$'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Historial de estados, asientos contables y eventos de webhook.
+
+  /api/v2/cash/reconcile:
+    post:
+      summary: Corte diario y conciliación automática contra pasarela o banco
+      security:
+        - BearerAdminAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Resultado del cuadre con diferencias detectadas y folio de corte.
+        '409':
+          $ref: '#/components/responses/IdempotencyConflict'
