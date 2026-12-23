@@ -490,7 +490,7 @@ MODULES_DIR = Path(os.environ.get("RMV_MODULES_DIR", str(RMV / "api" / "modules"
 if "RMV_MODULES_DIR" not in os.environ and not MODULES_DIR.exists():
     MODULES_DIR = Path(__file__).resolve().parent / "modules"   # módulos junto a este app.py
 
-for mod in ['oxxo.py', 'banxico.py', 'pasarela.py', 'recargas.py']:
+for mod in ['oxxo.py', 'banxico.py', 'pasarela.py', 'recargas.py', 'cash_v2.py']:
     mod_path = MODULES_DIR / mod
     if mod_path.exists():
         try:
@@ -510,6 +510,7 @@ def modulos():
         'pasarela': 'pasarela_stats' in globals(),
         'oxxo': 'oxxo_panel' in globals() and (MODULES_DIR / 'oxxo.py').exists(),
         'recargas': (MODULES_DIR / 'recargas.py').exists(),
+        'cash_v2': 'v2_services_status' in globals(),
     })
 
 
