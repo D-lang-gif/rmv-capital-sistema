@@ -1,4 +1,4 @@
-# ADR-001: Controles de Seguridad Contable, Concurrencia y Candado Sandbox en RMV Capital API v2
+# ADR-002: Controles de Seguridad Contable, Concurrencia y Candado Sandbox en RMV Capital API v2
 
 - **Estado:** Aprobado para Fase 1 (Sandbox)
 - **Fecha:** 2026-12-23
