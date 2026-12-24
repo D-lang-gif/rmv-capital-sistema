@@ -232,7 +232,7 @@ def _v2_auth(required_scope=None, admin_only=False):
                     g.rol = str(d.get("rol") or "").lower()
                     g.actor = f"user:{g.usuario}"
                     g.service_id = None
-                    if admin_only and g.rol not in ROLES_ADMIN:
+                    if admin_only and g.rol not in globals().get('ROLES_ADMIN', {'soberano', 'admin'}):
                         return _v2_error("se requiere rol administrador", "FORBIDDEN_ROLE", 403)
                     return f(*args, **kwargs)
                 except Exception as e:

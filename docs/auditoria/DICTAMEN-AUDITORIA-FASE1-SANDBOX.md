@@ -26,3 +26,6 @@
 - [ ] Migración de motor de base de datos de SQLite a **PostgreSQL** con `SELECT ... FOR UPDATE`, respaldos cifrados automatizados y prueba de restauración (RPO/RTO).
 - [ ] Gestión de secretos fuera de archivos planos y rotación completa de llaves JWT/AES/GPG de prueba.
 - [ ] Definición formal del rol `ejecutivo` (solo lectura vs. `cash:approve`) y aprobación escrita del coronel antes de levantar `SANDBOX_LOCK_ACTIVE`.
+
+## 4. Ampliación Verificada (`fcdde5a` — Suite y Trazabilidad)
+- Verificado commit `fcdde5a` (`nano/api-v2-cash-flow`): agrega `docs/PLAN_PRUEBAS_V2.md` (matriz `REQ-01` a `REQ-09`) y amplía `tests/test_cash_v2.py` (+190 líneas) con validación de bordes en `amount_minor`, HMAC y prueba de concurrencia en 6 hilos sobre `BEGIN IMMEDIATE`. Dictamen **GO para Fase 1 (`sandbox`)** ratificado.
