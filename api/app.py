@@ -28,8 +28,37 @@ PUBLIC_DIR = Path(os.environ.get("RMV_PUBLIC_DIR", str(RMV / "public"))).expandu
 CREDENCIALES_FILE = Path(os.environ.get(
     "RMV_CREDENTIALS_FILE", str(KEYS_FILE.parent / "CREDENCIALES_NO_SUBIR.txt"))).expanduser()
 
-with open(KEYS_FILE) as f:
-    KEYS_DATA = json.load(f)
+def _cargar_llaves():
+    """Llaves maestras. Orden:
+    1. Variables de entorno RMV_AES_KEY, RMV_ENCRYPTION_KEY y RMV_SECRET_KEY (recomendado en Railway:
+       sobreviven a cada redespliegue aunque el disco sea efímero).
+    2. El archivo KEYS_FILE, si existe.
+    3. Si RMV_GENERAR_LLAVES=1, se generan y se guardan en KEYS_FILE (permisos 600).
+    Sin llaves, la API no arranca (nunca usa llaves por defecto escritas en el código)."""
+    env = {k: os.environ.get('RMV_' + k, '').strip() for k in ('AES_KEY', 'ENCRYPTION_KEY', 'SECRET_KEY')}
+    if all(env.values()):
+        return env
+    if KEYS_FILE.exists():
+        with open(KEYS_FILE) as f:
+            return json.load(f)
+    if os.environ.get('RMV_GENERAR_LLAVES', '') == '1':
+        KEYS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        llaves = {
+            'AES_KEY': base64.b64encode(secrets.token_bytes(32)).decode(),
+            'ENCRYPTION_KEY': secrets.token_hex(32),
+            'SECRET_KEY': secrets.token_hex(32),
+        }
+        fd = os.open(KEYS_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, 'w') as f:
+            json.dump(llaves, f, indent=2)
+        print(f"Llaves nuevas generadas en {KEYS_FILE}")
+        return llaves
+    raise SystemExit(
+        f"Faltan las llaves: defina RMV_AES_KEY, RMV_ENCRYPTION_KEY y RMV_SECRET_KEY, "
+        f"o coloque {KEYS_FILE}, o use RMV_GENERAR_LLAVES=1.")
+
+
+KEYS_DATA = _cargar_llaves()
 
 AES_KEY = base64.b64decode(KEYS_DATA["AES_KEY"])
 HMAC_KEY = KEYS_DATA["ENCRYPTION_KEY"].encode()
@@ -42,12 +71,20 @@ app.config['SECRET_KEY'] = KEYS_DATA["SECRET_KEY"]
 # Orígenes permitidos: localhost/127.0.0.1 en cualquier puerto + los de RMV_CORS_ORIGINS (separados por coma).
 _CORS_EXTRA = {o.strip().rstrip('/') for o in os.environ.get('RMV_CORS_ORIGINS', '').split(',') if o.strip()}
 _CORS_LOCAL = re.compile(r'^https?://(localhost|127\.0\.0\.1)(:\d+)?$')
+# Subdominios de las apps publicadas en Grok (https://<algo>.apps.grok.bot).
+_CORS_GROK = re.compile(r'^https://[a-z0-9-]+(\.[a-z0-9-]+)*\.apps\.grok\.bot$')
+
+
+def _origen_permitido(origen):
+    return bool(origen) and (
+        bool(_CORS_LOCAL.match(origen)) or origen in _CORS_EXTRA or '*' in _CORS_EXTRA
+        or bool(_CORS_GROK.match(origen)))
 
 
 @app.after_request
 def _cors(resp):
     origen = request.headers.get('Origin', '')
-    if origen and (_CORS_LOCAL.match(origen) or origen in _CORS_EXTRA or '*' in _CORS_EXTRA):
+    if _origen_permitido(origen):
         resp.headers['Access-Control-Allow-Origin'] = origen
         resp.headers['Vary'] = 'Origin'
         resp.headers['Access-Control-Allow-Headers'] = 'Authorization, Content-Type'
@@ -453,7 +490,7 @@ MODULES_DIR = Path(os.environ.get("RMV_MODULES_DIR", str(RMV / "api" / "modules"
 if "RMV_MODULES_DIR" not in os.environ and not MODULES_DIR.exists():
     MODULES_DIR = Path(__file__).resolve().parent / "modules"   # módulos junto a este app.py
 
-for mod in ['oxxo.py', 'banxico.py', 'pasarela.py', 'recargas.py']:
+for mod in ['oxxo.py', 'banxico.py', 'pasarela.py', 'recargas.py', 'cash_v2.py']:
     mod_path = MODULES_DIR / mod
     if mod_path.exists():
         try:
@@ -473,10 +510,14 @@ def modulos():
         'pasarela': 'pasarela_stats' in globals(),
         'oxxo': 'oxxo_panel' in globals() and (MODULES_DIR / 'oxxo.py').exists(),
         'recargas': (MODULES_DIR / 'recargas.py').exists(),
+        'cash_v2': 'v2_services_status' in globals(),
     })
 
 
 # ═════════════════════════════════════════════════════════
+# Con gunicorn (Railway) no se ejecuta __main__: se crean las tablas al importar.
+init_db()
+
 if __name__ == '__main__':
     init_db()
     HOST = os.environ.get('RMV_API_HOST', '127.0.0.1')
