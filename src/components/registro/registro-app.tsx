@@ -10,6 +10,7 @@ import {
   transferirInterno, verificar2fa, type RegistroAdmin, type Sesion,
   adminCobrarRetiro, adminDecidirRetiro, adminRetiros, misRetiros, pesosACentavos, revelarRetiro, solicitarRetiro,
   ErrorRmv, type CodigoRevelado, type ListaRetiros, type RetiroAdmin,
+  iniciarSesionAdmin, esRolAdmin,
 } from "@/lib/banca/registro-seguro";
 import { BotonInstalar } from "./instalar";
 
@@ -392,22 +393,74 @@ function RetirosUsuario({ ses }: { ses: Sesion }) {
   );
 }
 
-function RetirosAdmin({ token }: { token: string }) {
+const CLAVE_SESION_ADMIN = "rmv_admin_sesion";
+const AVISO_EXPIRADA = "Tu sesión de administrador expiró, entra de nuevo";
+type SesionAdmin = { token: string; usuario: string; rol: string };
+
+/** Lee la expiración (exp) de un JWT sin verificar la firma; null si no es un JWT con exp. */
+function expiraToken(token: string): number | null {
+  try {
+    const parte = token.split(".")[1];
+    if (!parte) return null;
+    const b64 = parte.replace(/-/g, "+").replace(/_/g, "/");
+    const json = JSON.parse(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4))) as { exp?: unknown };
+    return typeof json.exp === "number" ? json.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+/** La sesión de administrador vive solo en sessionStorage de esta pestaña (nunca en localStorage). */
+function leerSesionAdmin(): { ses: SesionAdmin | null; expirada: boolean } {
+  try {
+    const crudo = sessionStorage.getItem(CLAVE_SESION_ADMIN);
+    if (!crudo) return { ses: null, expirada: false };
+    const s = JSON.parse(crudo) as SesionAdmin;
+    if (!s || typeof s.token !== "string" || !s.token) {
+      sessionStorage.removeItem(CLAVE_SESION_ADMIN);
+      return { ses: null, expirada: false };
+    }
+    const exp = expiraToken(s.token);
+    if (exp !== null && exp <= Date.now()) {
+      sessionStorage.removeItem(CLAVE_SESION_ADMIN);
+      return { ses: null, expirada: true };
+    }
+    return { ses: { token: s.token, usuario: String(s.usuario || ""), rol: String(s.rol || "") }, expirada: false };
+  } catch {
+    return { ses: null, expirada: false };
+  }
+}
+function guardarSesionAdmin(s: SesionAdmin) {
+  try { sessionStorage.setItem(CLAVE_SESION_ADMIN, JSON.stringify(s)); } catch { /* sin almacenamiento: queda solo en memoria */ }
+}
+function borrarSesionAdmin() {
+  try { sessionStorage.removeItem(CLAVE_SESION_ADMIN); } catch { /* nada */ }
+}
+function esNoAutorizado(e: unknown) {
+  return e instanceof ErrorRmv && e.status === 401;
+}
+
+function RetirosAdmin({ token, onSesionInvalida }: { token: string; onSesionInvalida: () => void }) {
   const [lista, setLista] = useState<RetiroAdmin[] | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [codigo, setCodigo] = useState("");
   const [pin, setPin] = useState("");
   const [cobro, setCobro] = useState<string | null>(null);
 
+  function fallo(e: unknown, poner: (m: string) => void) {
+    if (esNoAutorizado(e)) { onSesionInvalida(); return; }
+    poner(msg(e));
+  }
   async function cargar() {
     setAviso(null);
-    try { setLista((await adminRetiros(token.trim())).retiros); } catch (e) { setAviso(msg(e)); }
+    try { setLista((await adminRetiros(token.trim())).retiros); } catch (e) { fallo(e, setAviso); }
   }
+  useEffect(() => { void cargar(); }, [token]);
   async function decidir(folio: string, accion: "autorizar" | "rechazar") {
     try {
       await adminDecidirRetiro(token.trim(), folio, accion, accion === "rechazar" ? "Rechazado por el administrador" : "");
       await cargar();
-    } catch (e) { setAviso(msg(e)); }
+    } catch (e) { fallo(e, setAviso); }
   }
   async function cobrar(e: FormEvent) {
     e.preventDefault();
@@ -417,7 +470,7 @@ function RetirosAdmin({ token }: { token: string }) {
       setCobro("Cobro registrado. Folio " + r.folio + " · usuario " + r.usuario + ". Entrega en efectivo $" + r.entregar_efectivo + " MXN.");
       setCodigo(""); setPin("");
       if (lista) await cargar();
-    } catch (e) { setCobro(msg(e)); }
+    } catch (e) { fallo(e, setCobro); }
   }
   const pendientes = lista?.filter((r) => r.estado === "pendiente") ?? [];
   const otros = lista?.filter((r) => r.estado !== "pendiente") ?? [];
@@ -425,7 +478,7 @@ function RetirosAdmin({ token }: { token: string }) {
     <div className="mt-2 flex flex-col gap-3 border-t border-white/10 pt-3" data-testid="admin-retiros">
       <h3 className="text-base font-bold text-[#e0b15c]">Retiros en efectivo RMV</h3>
       <p className="text-xs text-fg-muted">{AVISO_RETIRO}</p>
-      <button type="button" className={borde} onClick={cargar}>Ver retiros</button>
+      <button type="button" className={borde} onClick={cargar}>Actualizar retiros</button>
       {aviso ? <p className="text-xs text-[#e0b15c]" role="status">{aviso}</p> : null}
       {lista ? (
         <>
@@ -476,34 +529,138 @@ function RetirosAdmin({ token }: { token: string }) {
 }
 
 function Admin() {
-  const [token, setToken] = useState("");
+  const [inicial] = useState(leerSesionAdmin);
+  const [ses, setSes] = useState<SesionAdmin | null>(inicial.ses);
+  const [usuario, setUsuario] = useState("");
+  const [clave, setClave] = useState("");
+  const [error, setError] = useState<string | null>(inicial.expirada ? AVISO_EXPIRADA : null);
+  const [busy, setBusy] = useState(false);
+  const [avanzado, setAvanzado] = useState(false);
+  const [tokenAdv, setTokenAdv] = useState("");
   const [lista, setLista] = useState<RegistroAdmin[] | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [abUsuario, setAbUsuario] = useState("");
   const [abMonto, setAbMonto] = useState("");
+  const token = ses?.token ?? "";
+
+  function cerrar(mensaje: string | null) {
+    borrarSesionAdmin();
+    setSes(null); setLista(null); setAviso(null);
+    setClave(""); setTokenAdv("");
+    setError(mensaje);
+  }
+  const expirar = () => cerrar(AVISO_EXPIRADA);
+
+  function fallo(e: unknown) {
+    if (esNoAutorizado(e)) { expirar(); return; }
+    setAviso(msg(e));
+  }
+
+  // Al vencer el token (12 h) se regresa al formulario aunque no se haya hecho ninguna acción.
+  useEffect(() => {
+    if (!ses) return;
+    const exp = expiraToken(ses.token);
+    if (exp === null) return;
+    const falta = exp - Date.now();
+    if (falta <= 0) { expirar(); return; }
+    const id = window.setTimeout(expirar, Math.min(falta, 2_000_000_000));
+    return () => window.clearTimeout(id);
+  }, [ses]);
 
   async function cargar() {
+    if (!token) return;
     setAviso(null);
-    try { setLista((await adminListar(token.trim())).registros); } catch (e) { setAviso(msg(e)); }
+    try { setLista((await adminListar(token.trim())).registros); } catch (e) { fallo(e); }
   }
+  // Al entrar se carga sola la lista de registros (la de retiros la carga RetirosAdmin).
+  useEffect(() => { if (ses) void cargar(); }, [ses?.token]);
+
+  function abrir(s: SesionAdmin) {
+    guardarSesionAdmin(s);
+    setError(null);
+    setClave(""); setTokenAdv("");
+    setSes(s);
+  }
+
+  async function entrar(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    const u = usuario.trim();
+    if (!u || !clave) { setError("Escribe tu usuario y tu contraseña de administrador."); return; }
+    setBusy(true);
+    try {
+      const r = await iniciarSesionAdmin(u, clave);
+      if (!r || typeof r.token !== "string" || !r.token) { setError("El servidor no devolvió una sesión. Intenta de nuevo."); return; }
+      if (!esRolAdmin(r.rol)) { setError("Ese usuario no es administrador"); return; }
+      abrir({ token: r.token, usuario: r.usuario || u, rol: String(r.rol).toLowerCase() });
+    } catch (err) {
+      if (err instanceof ErrorRmv && err.status === 401) setError("Usuario o contraseña incorrectos (credenciales inválidas).");
+      else if (err instanceof ErrorRmv && err.status === 403) setError("Ese usuario no es administrador");
+      else if (err instanceof ErrorRmv && err.status === 429) setError("Demasiados intentos. Espera unos minutos e intenta de nuevo.");
+      else setError(msg(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function entrarConToken(e: FormEvent) {
+    e.preventDefault();
+    const t = tokenAdv.trim();
+    if (!t) { setError("Pega el token de administrador."); return; }
+    abrir({ token: t, usuario: "token avanzado", rol: "administrador" });
+  }
+
   async function decidir(folio: string, accion: "aprobar" | "rechazar") {
-    try { await adminDecidir(token.trim(), folio, accion, accion === "rechazar" ? "No aprobado" : ""); await cargar(); } catch (e) { setAviso(msg(e)); }
+    try { await adminDecidir(token.trim(), folio, accion, accion === "rechazar" ? "No aprobado" : ""); await cargar(); } catch (e) { fallo(e); }
   }
   async function abonar(e: FormEvent) {
     e.preventDefault();
     try {
       const r = await adminAbono(token.trim(), abUsuario.trim().toLowerCase(), abMonto.trim(), "Abono interno RMV");
       setAviso("Abono interno registrado. Folio " + r.folio + " · saldo $" + r.saldo);
-    } catch (e) { setAviso(msg(e)); }
+    } catch (e) { fallo(e); }
   }
+
+  if (!ses) {
+    return (
+      <div className="glass flex flex-col gap-3 rounded-2xl p-5 text-sm" data-testid="panel-admin">
+        <h2 className="text-lg font-bold">Acceso de administrador</h2>
+        {error ? <p className="rounded-lg border border-[#e0b15c]/50 bg-[#e0b15c]/10 p-2 text-sm text-[#e0b15c]" role="alert" data-testid="admin-error">{error}</p> : null}
+        <form onSubmit={entrar} className="flex flex-col gap-3" data-testid="form-admin-login">
+          <label className="text-xs text-fg-muted">Usuario
+            <input className={campo} name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+              value={usuario} onChange={(e) => setUsuario(e.target.value)} data-testid="admin-usuario" />
+          </label>
+          <label className="text-xs text-fg-muted">Contraseña
+            <input className={campo} name="password" type="password" autoComplete="current-password"
+              value={clave} onChange={(e) => setClave(e.target.value)} data-testid="admin-password" />
+          </label>
+          <button className={boton} disabled={busy} data-testid="admin-entrar">{busy ? "Entrando…" : "Entrar como administrador"}</button>
+        </form>
+        <button type="button" className="self-center text-[11px] text-fg-subtle underline" onClick={() => setAvanzado((v) => !v)} data-testid="admin-token-avanzado">
+          Usar token avanzado
+        </button>
+        {avanzado ? (
+          <form onSubmit={entrarConToken} className="flex flex-col gap-2 border-t border-white/10 pt-3" autoComplete="off">
+            <input className={campo} type="password" placeholder="Token de administrador" autoComplete="off" value={tokenAdv} onChange={(e) => setTokenAdv(e.target.value)} />
+            <button className={borde}>Entrar con token</button>
+          </form>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <div className="glass flex flex-col gap-3 rounded-2xl p-5 text-sm" data-testid="panel-admin">
+      <div className="flex items-center justify-between gap-2 rounded-lg border border-[#00d4aa]/40 bg-[#00d4aa]/10 p-2 text-xs">
+        <span data-testid="admin-sesion">Sesión de administrador: <b>{ses.usuario}</b> ({ses.rol})</span>
+        <button type="button" className="rounded border border-white/20 px-3 py-1" onClick={() => cerrar(null)} data-testid="admin-salir">Salir</button>
+      </div>
       <h2 className="text-lg font-bold">Aprobación de registros</h2>
-      <input className={campo} type="password" placeholder="Token de administrador" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" />
-      <button type="button" className={borde} onClick={cargar}>Ver registros</button>
+      <button type="button" className={borde} onClick={cargar}>Actualizar registros</button>
       {aviso ? <p className="text-xs text-[#e0b15c]" role="status">{aviso}</p> : null}
       {lista ? (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-2" data-testid="admin-lista-registros">
           {lista.length === 0 ? <li className="text-xs text-fg-muted">No hay registros todavía.</li> : null}
           {lista.map((r) => (
             <li key={r.folio} className="rounded-lg border border-white/10 p-2 text-xs">
@@ -525,7 +682,7 @@ function Admin() {
         <input className={campo} placeholder="Monto" inputMode="decimal" value={abMonto} onChange={(e) => setAbMonto(e.target.value)} />
         <button className={borde}>Registrar abono interno</button>
       </form>
-      <RetirosAdmin token={token} />
+      <RetirosAdmin token={token} onSesionInvalida={expirar} />
     </div>
   );
 }
