@@ -15,9 +15,10 @@ La persona abre el link y ve:
 
 En el mismo link, pestaña **Administrador**:
 
-1. Escribir el token de administrador actual (no se guarda en el código).
-2. **Ver registros**.
-3. **Aprobar** o **Rechazar**. Solo se puede aprobar si la persona ya confirmó su segundo factor.
+1. Escribir tu **Usuario** y tu **Contraseña** de administrador (por ejemplo `adminif`) y tocar **Entrar como administrador**. El usuario distingue mayúsculas y minúsculas. Si el usuario no tiene rol de administrador, aparece «Ese usuario no es administrador» y no se entra.
+2. Arriba aparece «Sesión de administrador: <usuario> (rol)» y se cargan solas la lista de registros y la de **Retiros en efectivo RMV**. La sesión dura 12 horas y se guarda solo en esta pestaña del navegador (se borra al cerrarla o con **Salir**). Si vence, vuelve al formulario con el aviso «Tu sesión de administrador expiró, entra de nuevo».
+3. **Aprobar** o **Rechazar** cada registro pendiente. Solo se puede aprobar si la persona ya confirmó su segundo factor.
+4. Si hace falta, el enlace pequeño **Usar token avanzado** muestra el campo anterior para pegar un token de administrador.
 
 Al aprobar se crea su cuenta en el **libro interno RMV** con saldo 0.00.
 
@@ -61,7 +62,7 @@ Estados: pendiente, autorizado, cobrado, rechazado, caducado, bloqueado (3 inten
 
 En la pestaña **Administrador**, sección **Retiros en efectivo RMV**:
 
-1. **Ver retiros**: lista las solicitudes pendientes con **Autorizar** y **Rechazar**. Rechazar (también un autorizado que el usuario perdió) libera la retención. Si el usuario perdió su código, se rechaza el retiro y él solicita otro.
+1. La lista de retiros se carga sola al entrar; **Actualizar retiros** la vuelve a consultar. Muestra las solicitudes pendientes con **Autorizar** y **Rechazar**. Rechazar (también un autorizado que el usuario perdió) libera la retención. Si el usuario perdió su código, se rechaza el retiro y él solicita otro.
 2. **Cobrar retiro**: captura el código de 10 dígitos y el PIN de 4 dígitos. Si son correctos y están vigentes, el sistema registra el cargo definitivo en el libro interno y muestra el monto a entregar en efectivo.
 
 ### Reglas y protecciones

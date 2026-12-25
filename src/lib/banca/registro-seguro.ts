@@ -192,3 +192,13 @@ export function adminCobrarRetiro(token: string, codigo: string, pin: string) {
 export function retiroDisponible() {
   return pedir<{ version: string }>("/api/retiros/version");
 }
+
+export type LoginAdmin = { token: string; usuario: string; rol: string };
+/** Acceso de administrador con usuario y contraseña (POST /api/login). El token lo guarda quien llama, solo en memoria o sessionStorage. */
+export function iniciarSesionAdmin(usuario: string, password: string) {
+  return pedir<LoginAdmin>("/api/login", { method: "POST", body: JSON.stringify({ usuario, password }) });
+}
+export const ROLES_ADMIN = ["admin", "soberano", "administrador"];
+export function esRolAdmin(rol: unknown) {
+  return typeof rol === "string" && ROLES_ADMIN.includes(rol.trim().toLowerCase());
+}
