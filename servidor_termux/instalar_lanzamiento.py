@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""RMV Capital · instalador del lanzamiento real (Termux).
+"""RMV Capital · instalador del lanzamiento real y del retiro interno RMV (Termux).
 Idempotente. Respalda con fecha antes de cambiar cualquier archivo. Si algo no compila,
 restaura los respaldos y no reinicia nada. No borra datos ni imprime secretos."""
 import datetime
@@ -69,6 +69,29 @@ def escribir(p, texto, modo=None):
 if not APP.is_file():
     log("No encuentro", APP, "- no se cambió nada.")
     sys.exit(1)
+
+# 0) respaldo previo de las bases SQLite (no se restauran solas: el instalador no toca datos)
+import sqlite3
+RESP_DB = H / "rmv_capital" / "respaldos" / ("retiro_" + SELLO)
+_bases = []
+for _d in (H / "rmv_capital" / "db", H / "rmv_produccion" / "db", H / "rmv_produccion"):
+    if _d.is_dir():
+        _bases += [p for p in sorted(_d.glob("*.db")) if p.is_file()]
+_copiadas = 0
+for _b in _bases:
+    try:
+        RESP_DB.mkdir(parents=True, exist_ok=True)
+        os.chmod(RESP_DB, 0o700)
+        _dst = RESP_DB / (_b.parent.name + "_" + _b.name)
+        _o = sqlite3.connect("file:%s?mode=ro" % _b, uri=True, timeout=15)
+        _c = sqlite3.connect(str(_dst))
+        _o.backup(_c)
+        _c.close(); _o.close()
+        os.chmod(_dst, 0o600)
+        _copiadas += 1
+    except Exception as e:
+        avisos.append("No se pudo respaldar %s: %s" % (_b.name, e))
+log("[0] respaldo previo de bases de datos:", _copiadas, "en", RESP_DB if _copiadas else "(sin bases)")
 
 # 1) módulo de registro seguro
 mod = API / "registro_seguro.py"
@@ -149,6 +172,50 @@ if s != original:
     if not compila(APP):
         restaurar_todo(); sys.exit(1)
 
+# 3b) módulo de retiro interno RMV (códigos que se cobran en un punto RMV, no en cajeros bancarios)
+modr = API / "retiro_interno.py"
+nuevor = (AQUI / "retiro_interno.py").read_text(encoding="utf-8")
+if not modr.exists() or modr.read_text(encoding="utf-8") != nuevor:
+    escribir(modr, nuevor)
+    if not compila(modr):
+        restaurar_todo(); sys.exit(1)
+    log("[3b] retiro_interno.py instalado")
+else:
+    log("[3b] retiro_interno.py ya estaba al día")
+
+s = APP.read_text(encoding="utf-8")
+original = s
+HOOK_RETIRO = '''
+# RMV_RETIRO_INTERNO
+try:
+    import sys as _ri_sys
+    _ri_sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from retiro_interno import instalar_retiro_interno
+    instalar_retiro_interno(app, globals().get("token_requerido"))
+    print("OK retiro interno enganchado")
+except Exception as _e:
+    print("WARN retiro interno no enganchado:", _e)
+
+'''
+if "RMV_RETIRO_INTERNO" not in s:
+    m = None
+    for marca in ("\nif __name__ == '__main__':", '\nif __name__ == "__main__":'):
+        i = s.rfind(marca)
+        if i != -1:
+            m = i + 1
+            break
+    if m is None:
+        log("No encuentro el final de app.py (if __name__ ...). No se cambió app.py.")
+        restaurar_todo(); sys.exit(1)
+    s = s[:m] + HOOK_RETIRO + s[m:]
+    log("[3c] enganche de retiro interno: se agregará antes del arranque")
+else:
+    log("[3c] enganche de retiro interno ya estaba")
+if s != original:
+    escribir(APP, s)
+    if not compila(APP):
+        restaurar_todo(); sys.exit(1)
+
 # 4) parche probado de cep_multiclabe.py (idempotente)
 cep = API / "cep_multiclabe.py"
 if cep.exists():
@@ -179,7 +246,7 @@ for nombre, modo in (("rmv-vigia.sh", 0o755), ("rmv-respaldo.py", 0o755), ("rmv-
 log("[5] vigía, respaldo y restauración en", BIN)
 
 # comprobación final de compilación
-for p in (APP, mod, cep):
+for p in (APP, mod, modr, cep):
     if p.exists() and not compila(p):
         restaurar_todo(); sys.exit(1)
 

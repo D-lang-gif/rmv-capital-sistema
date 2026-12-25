@@ -2,12 +2,14 @@
  * Página de registro seguro (#/registro), sesión de usuario aprobado y panel de aprobación.
  * Todo se guarda en el servidor de RMV (Termux de Raúl) a través del relé fijo.
  */
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import {
   adminAbono, adminDecidir, adminListar, alta2fa, crearRegistro, estadoRegistro, iniciarSesionRmv,
   miCuentaInterna, misMovimientos, pedirReto, registroNuevoDisponible, resolverReto, salirSesion,
   transferirInterno, verificar2fa, type RegistroAdmin, type Sesion,
+  adminCobrarRetiro, adminDecidirRetiro, adminRetiros, misRetiros, pesosACentavos, revelarRetiro, solicitarRetiro,
+  ErrorRmv, type CodigoRevelado, type ListaRetiros, type RetiroAdmin,
 } from "@/lib/banca/registro-seguro";
 import { BotonInstalar } from "./instalar";
 
@@ -267,7 +269,208 @@ function MiLibro({ ses, onSalir }: { ses: Sesion; onSalir: () => void }) {
           </li>
         ))}
       </ul>
+      <RetirosUsuario ses={ses} />
       <button type="button" className={borde} onClick={() => salirSesion(ses.token).finally(onSalir)}>Salir</button>
+    </div>
+  );
+}
+
+const AVISO_RETIRO = "Se cobra en un punto RMV. No funciona en cajeros bancarios.";
+
+const NOMBRE_ESTADO: Record<string, string> = {
+  pendiente: "Pendiente de autorización",
+  autorizado: "Autorizado",
+  cobrado: "Cobrado en punto RMV",
+  rechazado: "Rechazado",
+  caducado: "Caducado",
+  bloqueado: "Bloqueado por intentos",
+};
+
+function RetirosUsuario({ ses }: { ses: Sesion }) {
+  const [lista, setLista] = useState<ListaRetiros | null>(null);
+  const [monto, setMonto] = useState("");
+  const [punto, setPunto] = useState("");
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [revelando, setRevelando] = useState<string | null>(null);
+  const [totp, setTotp] = useState("");
+  const [codigo, setCodigo] = useState<CodigoRevelado | null>(null);
+  const [busy, setBusy] = useState(false);
+  const idemRef = useRef<string>("");
+
+  async function cargar() {
+    try { setLista(await misRetiros(ses.token)); } catch (e) { setAviso(msg(e)); }
+  }
+  useEffect(() => { void cargar(); }, []);
+
+  async function solicitar(e: FormEvent) {
+    e.preventDefault();
+    setAviso(null);
+    const centavos = pesosACentavos(monto);
+    if (!centavos) { setAviso("Escribe un monto válido, por ejemplo 250.00."); return; }
+    if (!idemRef.current) idemRef.current = crypto.randomUUID();
+    setBusy(true);
+    try {
+      const r = await solicitarRetiro(ses.token, centavos, punto.trim(), idemRef.current);
+      idemRef.current = "";
+      setAviso("Solicitud registrada. Folio " + r.retiro.folio + ". Queda pendiente de autorización.");
+      setMonto(""); setPunto("");
+      await cargar();
+    } catch (e) {
+      // Si fue error de red se conserva la misma llave para no duplicar la solicitud al reintentar.
+      if (!(e instanceof ErrorRmv) || e.status !== 0) idemRef.current = "";
+      setAviso(msg(e));
+    } finally { setBusy(false); }
+  }
+
+  async function revelar(e: FormEvent) {
+    e.preventDefault();
+    if (!revelando) return;
+    setAviso(null); setBusy(true);
+    try {
+      const r = await revelarRetiro(ses.token, revelando, totp);
+      setCodigo(r);
+      setRevelando(null);
+      await cargar();
+    } catch (e) { setAviso(msg(e)); } finally { setTotp(""); setBusy(false); }
+  }
+
+  return (
+    <section className="mt-2 flex flex-col gap-3 border-t border-white/10 pt-3" data-testid="retiro-efectivo-rmv">
+      <h3 className="text-base font-bold text-[#e0b15c]">Retiro en efectivo RMV</h3>
+      <p className="rounded-lg border border-[#e0b15c]/50 bg-[#e0b15c]/10 p-2 text-xs font-semibold text-[#e0b15c]" role="note">{AVISO_RETIRO}</p>
+      {lista ? (
+        <p className="text-xs text-fg-muted">Disponible <b>${lista.disponible ?? "0.00"}</b> · Retenido por retiros ${lista.retenido ?? "0.00"} · Máximo por retiro ${lista.limites.maximo_retiro} · por día ${lista.limites.maximo_dia}</p>
+      ) : null}
+      <form onSubmit={solicitar} className="flex flex-col gap-2">
+        <input className={campo} placeholder="Monto a retirar (ej. 250.00)" inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} />
+        <input className={campo} placeholder="Punto RMV donde lo cobrarás (opcional)" maxLength={80} value={punto} onChange={(e) => setPunto(e.target.value)} />
+        <button className={boton} disabled={busy}>Solicitar retiro</button>
+      </form>
+      {aviso ? <p className="text-xs text-[#e0b15c]" role="status">{aviso}</p> : null}
+      {codigo ? (
+        <div className="flex flex-col gap-2 rounded-xl border-2 border-[#00d4aa] bg-black/40 p-3 text-center" data-testid="codigo-revelado">
+          <p className="text-xs">Folio {codigo.folio} · ${codigo.monto} MXN</p>
+          <p className="text-xs text-fg-muted">Código de retiro RMV</p>
+          <p className="font-mono text-2xl tracking-[0.2em] text-[#00d4aa]">{codigo.codigo_retiro}</p>
+          <p className="text-xs text-fg-muted">PIN</p>
+          <p className="font-mono text-2xl tracking-[0.3em] text-[#00d4aa]">{codigo.pin}</p>
+          <p className="text-xs">Vence: {new Date(codigo.expira).toLocaleString("es-MX")}</p>
+          <p className="text-xs font-semibold text-[#e0b15c]">{codigo.importante}</p>
+          <p className="text-xs font-semibold text-[#e0b15c]">{AVISO_RETIRO}</p>
+          <button type="button" className={borde} onClick={() => setCodigo(null)}>Ya lo guardé, ocultar</button>
+        </div>
+      ) : null}
+      {revelando ? (
+        <form onSubmit={revelar} className="flex flex-col gap-2 rounded-lg border border-white/10 p-2">
+          <p className="text-xs">Para ver el código de {revelando} escribe el código de 6 dígitos de tu app de autenticación. Se muestra <b>una sola vez</b>.</p>
+          <input className={campo} inputMode="numeric" maxLength={6} autoComplete="one-time-code" placeholder="Código de 6 dígitos" value={totp} onChange={(e) => setTotp(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+          <div className="flex gap-2">
+            <button className={boton} disabled={busy || totp.length !== 6}>Mostrar mi código</button>
+            <button type="button" className={borde} onClick={() => { setRevelando(null); setTotp(""); }}>Cancelar</button>
+          </div>
+        </form>
+      ) : null}
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-fg-muted">Mis retiros</p>
+        <button type="button" className="text-xs text-[#00d4aa] underline" onClick={() => void cargar()}>Actualizar</button>
+      </div>
+      <ul className="flex flex-col gap-2 text-xs">
+        {lista && lista.retiros.length === 0 ? <li className="text-fg-muted">Todavía no tienes solicitudes de retiro.</li> : null}
+        {lista?.retiros.map((r) => (
+          <li key={r.folio} className="rounded-lg border border-white/10 p-2">
+            <div className="flex justify-between"><b>${r.monto}</b><span>{NOMBRE_ESTADO[r.estado] || r.estado}</span></div>
+            <div className="font-mono text-fg-muted">{r.folio}{r.punto ? " · " + r.punto : ""}</div>
+            {r.motivo ? <div className="text-fg-muted">{r.motivo}</div> : null}
+            {r.puede_revelar ? (
+              <button type="button" className="mt-2 rounded border border-[#00d4aa]/60 px-3 py-1 text-[#00d4aa]" onClick={() => { setCodigo(null); setRevelando(r.folio); }}>Ver mi código (una sola vez)</button>
+            ) : null}
+            {r.codigo_ya_mostrado ? <div className="mt-1 text-fg-muted">El código ya se mostró una vez. Llévalo al punto RMV antes de que venza.</div> : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function RetirosAdmin({ token }: { token: string }) {
+  const [lista, setLista] = useState<RetiroAdmin[] | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [codigo, setCodigo] = useState("");
+  const [pin, setPin] = useState("");
+  const [cobro, setCobro] = useState<string | null>(null);
+
+  async function cargar() {
+    setAviso(null);
+    try { setLista((await adminRetiros(token.trim())).retiros); } catch (e) { setAviso(msg(e)); }
+  }
+  async function decidir(folio: string, accion: "autorizar" | "rechazar") {
+    try {
+      await adminDecidirRetiro(token.trim(), folio, accion, accion === "rechazar" ? "Rechazado por el administrador" : "");
+      await cargar();
+    } catch (e) { setAviso(msg(e)); }
+  }
+  async function cobrar(e: FormEvent) {
+    e.preventDefault();
+    setCobro(null);
+    try {
+      const r = await adminCobrarRetiro(token.trim(), codigo, pin);
+      setCobro("Cobro registrado. Folio " + r.folio + " · usuario " + r.usuario + ". Entrega en efectivo $" + r.entregar_efectivo + " MXN.");
+      setCodigo(""); setPin("");
+      if (lista) await cargar();
+    } catch (e) { setCobro(msg(e)); }
+  }
+  const pendientes = lista?.filter((r) => r.estado === "pendiente") ?? [];
+  const otros = lista?.filter((r) => r.estado !== "pendiente") ?? [];
+  return (
+    <div className="mt-2 flex flex-col gap-3 border-t border-white/10 pt-3" data-testid="admin-retiros">
+      <h3 className="text-base font-bold text-[#e0b15c]">Retiros en efectivo RMV</h3>
+      <p className="text-xs text-fg-muted">{AVISO_RETIRO}</p>
+      <button type="button" className={borde} onClick={cargar}>Ver retiros</button>
+      {aviso ? <p className="text-xs text-[#e0b15c]" role="status">{aviso}</p> : null}
+      {lista ? (
+        <>
+          <p className="text-xs text-fg-muted">Pendientes de autorización: {pendientes.length}</p>
+          <ul className="flex flex-col gap-2">
+            {pendientes.map((r) => (
+              <li key={r.folio} className="rounded-lg border border-white/10 p-2 text-xs">
+                <div className="flex justify-between"><b>{r.usuario}</b><span>${r.monto}</span></div>
+                <div className="font-mono text-fg-muted">{r.folio}{r.punto ? " · " + r.punto : ""}</div>
+                <div className="mt-2 flex gap-2">
+                  <button type="button" className="rounded border border-[#00d4aa]/60 px-3 py-1 text-[#00d4aa]" onClick={() => decidir(r.folio, "autorizar")}>Autorizar</button>
+                  <button type="button" className="rounded border border-danger/60 px-3 py-1" onClick={() => decidir(r.folio, "rechazar")}>Rechazar</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {otros.length ? (
+            <ul className="flex flex-col gap-1 text-xs">
+              {otros.slice(0, 30).map((r) => (
+                <li key={r.folio} className="flex justify-between border-b border-white/10 py-1">
+                  <span>{r.usuario} · <span className="font-mono">{r.folio}</span></span>
+                  <span>${r.monto} · {NOMBRE_ESTADO[r.estado] || r.estado}{r.estado === "autorizado" && !r.revelado_por_usuario ? " (sin revelar)" : ""}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {otros.some((r) => r.estado === "autorizado") ? (
+            <ul className="flex flex-col gap-1 text-xs">
+              {otros.filter((r) => r.estado === "autorizado").map((r) => (
+                <li key={r.folio}>
+                  <button type="button" className="text-danger underline" onClick={() => decidir(r.folio, "rechazar")}>Cancelar autorizado {r.folio} (libera la retención)</button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      ) : null}
+      <form onSubmit={cobrar} className="flex flex-col gap-2 border-t border-white/10 pt-3" autoComplete="off" data-testid="cobrar-retiro">
+        <p className="text-sm font-semibold">Cobrar retiro (punto RMV)</p>
+        <p className="text-xs text-fg-muted">Captura el código y el PIN que te muestre la persona. Antes de entregar el efectivo confirma el monto que aparece aquí.</p>
+        <input className={campo} inputMode="numeric" maxLength={10} placeholder="Código de retiro (10 dígitos)" value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, "").slice(0, 10))} />
+        <input className={campo} inputMode="numeric" maxLength={4} type="password" placeholder="PIN (4 dígitos)" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} />
+        <button className={boton} disabled={codigo.length !== 10 || pin.length !== 4}>Cobrar y registrar entrega</button>
+        {cobro ? <p className="text-xs text-[#e0b15c]" role="status">{cobro}</p> : null}
+      </form>
     </div>
   );
 }
@@ -322,6 +525,7 @@ function Admin() {
         <input className={campo} placeholder="Monto" inputMode="decimal" value={abMonto} onChange={(e) => setAbMonto(e.target.value)} />
         <button className={borde}>Registrar abono interno</button>
       </form>
+      <RetirosAdmin token={token} />
     </div>
   );
 }

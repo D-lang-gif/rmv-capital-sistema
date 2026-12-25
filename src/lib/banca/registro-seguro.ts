@@ -16,7 +16,7 @@ export class ErrorRmv extends Error {
 }
 
 async function pedir<T>(ruta: string, init: RequestInit = {}, token?: string): Promise<T> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const headers: Record<string, string> = { "Content-Type": "application/json", ...((init.headers as Record<string, string>) || {}) };
   if (token) headers.Authorization = "Bearer " + token;
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 25000);
@@ -133,4 +133,62 @@ export function adminAbono(token: string, usuario: string, monto: string, concep
 }
 export function registroNuevoDisponible() {
   return pedir<{ version: string }>("/api/registro/version");
+}
+
+/* ── Retiro en efectivo interno RMV (se cobra en un punto RMV; no funciona en cajeros bancarios) ── */
+export type RetiroUsuario = {
+  folio: string; monto: string; monto_centavos: number; punto: string; estado: string; creado: string;
+  motivo: string; codigo_expira: string | null; segundos_restantes: number | null; cobrado: string | null;
+  puede_revelar: boolean; codigo_ya_mostrado: boolean; aviso: string;
+};
+export type ListaRetiros = {
+  retiros: RetiroUsuario[]; saldo?: string; retenido?: string; disponible?: string; aviso: string;
+  limites: { maximo_retiro: string; maximo_dia: string; vigencia_codigo_min: number };
+};
+export type CodigoRevelado = {
+  folio: string; monto: string; codigo_retiro: string; pin: string; expira: string; vigencia_min: number;
+  punto: string; aviso: string; importante: string;
+};
+
+/** Convierte "123.45" a centavos enteros sin errores de punto flotante; null si no es válido. */
+export function pesosACentavos(txt: string): number | null {
+  const m = /^\s*\$?\s*(\d{1,9})(?:[.,](\d{1,2}))?\s*$/.exec(txt);
+  if (!m) return null;
+  return parseInt(m[1], 10) * 100 + parseInt((m[2] || "").padEnd(2, "0") || "0", 10);
+}
+
+export function solicitarRetiro(token: string, monto_centavos: number, punto: string, idem: string) {
+  return pedir<{ retiro: RetiroUsuario; disponible: string; retenido: string }>("/api/retiros/solicitar", {
+    method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": idem },
+    body: JSON.stringify(punto ? { monto_centavos, punto } : { monto_centavos }),
+  }, token);
+}
+export function misRetiros(token: string) {
+  return pedir<ListaRetiros>("/api/retiros", {}, token);
+}
+export function revelarRetiro(token: string, folio: string, codigo: string) {
+  return pedir<CodigoRevelado>("/api/retiros/" + encodeURIComponent(folio) + "/revelar", {
+    method: "POST", body: JSON.stringify({ codigo }),
+  }, token);
+}
+
+export type RetiroAdmin = RetiroUsuario & {
+  usuario: string; cuenta: string; resuelto_por: string | null; cobrado_por: string | null;
+  intentos_fallidos: number; revelado_por_usuario: boolean;
+};
+export function adminRetiros(token: string, estado = "") {
+  return pedir<{ pendientes: number; retiros: RetiroAdmin[] }>(
+    "/api/admin/retiros" + (estado ? "?estado=" + encodeURIComponent(estado) : ""), {}, token);
+}
+export function adminDecidirRetiro(token: string, folio: string, accion: "autorizar" | "rechazar", motivo = "") {
+  return pedir<{ retiro: RetiroAdmin }>("/api/admin/retiros", {
+    method: "POST", body: JSON.stringify({ folio, accion, motivo }),
+  }, token);
+}
+export function adminCobrarRetiro(token: string, codigo: string, pin: string) {
+  return pedir<{ folio: string; usuario: string; monto: string; estado: string; movimiento: string; entregar_efectivo: string }>(
+    "/api/admin/retiros/cobrar", { method: "POST", body: JSON.stringify({ codigo, pin }) }, token);
+}
+export function retiroDisponible() {
+  return pedir<{ version: string }>("/api/retiros/version");
 }

@@ -1134,7 +1134,9 @@ def instalar_registro_seguro(app, token_requerido=None, **_kw):
                 if previo:
                     cn.execute("ROLLBACK")
                     return jsonify({"status": "ok", "folio": previo["folio"], "repetido": True})
-            if o["saldo_centavos"] < centavos:
+            # Retiro interno RMV: el saldo retenido por retiros en curso no se puede transferir.
+            _retenido = o["retenido_centavos"] if "retenido_centavos" in o.keys() else 0
+            if o["saldo_centavos"] - (_retenido or 0) < centavos:
                 cn.execute("ROLLBACK")
                 return err("Saldo insuficiente.", 409)
             cn.execute("UPDATE libro_cuentas SET saldo_centavos=saldo_centavos-? WHERE numero=?", (centavos, o["numero"]))

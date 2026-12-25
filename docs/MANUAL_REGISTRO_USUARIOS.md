@@ -41,3 +41,35 @@ Pestaña **Entrar**: usuario + contraseña + código de 6 dígitos. Recibe una s
 - Tokens firmados de 15 minutos; refresh rotativo que revoca la sesión si se reutiliza.
 - Teléfono, correo y CURP cifrados con AES-GCM; llaves 600 fuera del repositorio.
 - Bitácora de solo agregado con hash encadenado.
+
+## Retiro en efectivo RMV (código de retiro interno)
+
+> **Se cobra en un punto RMV. No funciona en cajeros bancarios.** Estos códigos son internos de RMV: no son códigos de cajero RED, Prosa ni multirred, ni datos bancarios oficiales.
+
+### Usuario aprobado
+
+1. Entra en la pestaña **Entrar** y baja a **Retiro en efectivo RMV**.
+2. Escribe el monto y, si quieres, el punto RMV donde lo cobrarás. **Solicitar retiro**.
+3. El monto queda **retenido** de tu saldo disponible (no se puede gastar ni transferir mientras tanto) y la solicitud queda **pendiente de autorización** con un folio `RET-AAAAMMDD-XXXXXXXX`.
+4. Cuando el administrador la autoriza, aparece **Ver mi código (una sola vez)**. Escribe el código de 6 dígitos de tu app de autenticación.
+5. Se muestran el **código de retiro (10 dígitos)** y el **PIN (4 dígitos)** una sola vez, junto con la hora en que vencen (30 minutos por defecto). Guárdalos; no se pueden volver a ver.
+6. Ve al punto RMV y entrégalos a la persona encargada, que te da el efectivo.
+
+Estados: pendiente, autorizado, cobrado, rechazado, caducado, bloqueado (3 intentos fallidos de PIN).
+
+### Administrador / punto RMV
+
+En la pestaña **Administrador**, sección **Retiros en efectivo RMV**:
+
+1. **Ver retiros**: lista las solicitudes pendientes con **Autorizar** y **Rechazar**. Rechazar (también un autorizado que el usuario perdió) libera la retención. Si el usuario perdió su código, se rechaza el retiro y él solicita otro.
+2. **Cobrar retiro**: captura el código de 10 dígitos y el PIN de 4 dígitos. Si son correctos y están vigentes, el sistema registra el cargo definitivo en el libro interno y muestra el monto a entregar en efectivo.
+
+### Reglas y protecciones
+
+- Límites configurables en el servidor: `RMV_RETIRO_MAX_CENTAVOS` (máximo por retiro, por defecto 500000 = $5,000.00), `RMV_RETIRO_DIA_CENTAVOS` (máximo por día, por defecto 1000000 = $10,000.00), `RMV_RETIRO_VIGENCIA_SEG` (vigencia del código, por defecto 1800 = 30 min) y `RMV_RETIRO_PENDIENTE_SEG` (una solicitud sin revisar caduca a las 72 h).
+- Toda solicitud lleva `Idempotency-Key`: reintentar no duplica la retención.
+- Reserva, autorización, cobro y liberación se hacen en transacciones `BEGIN IMMEDIATE`; dos cobros simultáneos del mismo código solo cobran una vez.
+- Los códigos caducados liberan la retención al consultar o con una limpieza periódica.
+- El código y el PIN solo se guardan como huella (HMAC con llave local + scrypt); nunca se escriben en la bitácora ni en registros.
+- Cada paso queda en la bitácora encadenada. Las respuestas llevan `Cache-Control: no-store`.
+- Verificar instalación: `GET /api/retiros/version` responde 200.
