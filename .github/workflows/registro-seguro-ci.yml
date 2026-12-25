@@ -1,0 +1,33 @@
+name: Registro seguro — pruebas del servidor Termux
+
+on:
+  push:
+    branches: [main, 'nano/**']
+    paths:
+      - 'servidor_termux/**'
+      - 'tests/test_registro_seguro.py'
+      - '.github/workflows/registro-seguro-ci.yml'
+  pull_request:
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Instalar dependencias
+        run: pip install -r api/requirements.txt pytest
+      - name: Compilar módulos del servidor
+        run: python -m py_compile servidor_termux/*.py && bash -n servidor_termux/rmv-vigia.sh
+      - name: Pruebas del registro seguro
+        run: python -m pytest tests/test_registro_seguro.py -v
+      - name: Pruebas API v2 existentes
+        run: PYTHONPATH=api python -m pytest tests/test_cash_v2.py -q
+      - name: Sin secretos en servidor_termux
+        run: |
+          if grep -rniE '(BEGIN (RSA |EC )?PRIVATE KEY|RMV_STATIC_AUTH_TOKEN=[A-Za-z0-9]|password=[^"$ ]{8,})' servidor_termux; then
+            echo "Posible secreto en servidor_termux"; exit 1
+          fi
+          echo "Sin secretos"

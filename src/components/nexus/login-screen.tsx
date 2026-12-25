@@ -168,6 +168,14 @@ export function LoginScreen() {
           <UserPlus className="size-4" /> Registrarse
         </button>
 
+        <a
+          href="#/registro"
+          className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#00d4aa]/30 text-sm text-[#00d4aa]/90 hover:bg-[#00d4aa]/10"
+          data-testid="registro-seguro-link"
+        >
+          <ShieldCheck className="size-4" /> Crear cuenta con segundo factor
+        </a>
+
         <button
           type="button"
           onClick={() => verTestimonio(true)}

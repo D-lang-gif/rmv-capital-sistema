@@ -1,0 +1,39 @@
+{
+  "id": "/rmv-capital-sistema/",
+  "name": "RMV Capital · Banca Soberana",
+  "short_name": "RMV Capital",
+  "description": "App de RMV Capital conectada únicamente al servidor de RMV.",
+  "lang": "es-MX",
+  "start_url": "/rmv-capital-sistema/",
+  "scope": "/rmv-capital-sistema/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0f1f",
+  "theme_color": "#0a0f1f",
+  "icons": [
+    {
+      "src": "iconos/icono-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "iconos/icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "iconos/icono-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Crear mi cuenta",
+      "url": "/rmv-capital-sistema/#/registro"
+    }
+  ]
+}
