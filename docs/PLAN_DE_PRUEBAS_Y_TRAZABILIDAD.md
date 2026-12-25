@@ -56,3 +56,27 @@ python3 -m pytest tests/test_cash_v2.py -v
 
 - **Fase 1 (`sandbox` en rama/PR):** lista para revisión y merge a rama de pruebas una vez cerrados los documentos en `docs/`, con CI en verde y dictamen Go de Auditoría (`docs/auditoria/DICTAMEN-AUDITORIA-FASE1-SANDBOX.md`).
 - **Fase 2 (`live` con dinero real):** estrictamente bloqueada (`No-Go` automático por `RMV_CASH_ENV=sandbox`) hasta cumplir **REQ-11**, **REQ-12**, prueba de restauración de backup GPG y autorización expresa del titular.
+
+---
+
+## Plan de pruebas consolidado · lanzamiento real (2026-12-24)
+
+| ID | Prueba | Cómo | Estado |
+|---|---|---|---|
+| REG-01 | Hash de contraseña scrypt / PBKDF2 ≥ 600k | `tests/test_registro_seguro.py` | Automatizada en CI |
+| REG-02 | TOTP con vectores RFC 6238 (SHA1) | ídem | Automatizada en CI |
+| REG-03 | TOTP no se reutiliza en la misma ventana | ídem | Automatizada en CI |
+| REG-04 | AES-GCM cifra y detecta alteración | ídem | Automatizada en CI |
+| REG-05 | Alta queda pendiente; datos sensibles cifrados | ídem | Automatizada en CI |
+| REG-06 | Reto anti-bots de un solo uso; validaciones | ídem | Automatizada en CI |
+| REG-07 | Admin: 401 sin token, 403 afiliado, aprobar | ídem | Automatizada en CI |
+| REG-08 | Sesión 15 min, refresh rotativo y reuso revoca | ídem | Automatizada en CI |
+| REG-09 | Bloqueo tras 5 intentos fallidos | ídem | Automatizada en CI |
+| REG-10 | Bitácora encadenada, sin UPDATE/DELETE | ídem | Automatizada en CI |
+| REG-11 | Enganche idempotente | ídem | Automatizada en CI |
+| REG-12 | Guardia doble registro conserva ruta original | ídem | Automatizada en CI |
+| REG-13 | Respaldo cifrado y restauración | ídem | Automatizada en CI |
+| LIB-01 | Libro interno: abono, transferencia, saldo insuficiente, idempotencia | ídem | Automatizada en CI |
+| PWA-01 | manifest, sw.js e íconos responden 200 | curl tras publicar | Manual |
+| PWA-02 | Service worker solo guarda estáticos | revisión de caché en navegador | Manual |
+| TER-01 | Bloque Termux en copia simulada: instala, idempotente, revierte si falla compilación | caja de trabajo | Hecho en simulación |

@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""RMV Capital · instalador del lanzamiento real (Termux).
+Idempotente. Respalda con fecha antes de cambiar cualquier archivo. Si algo no compila,
+restaura los respaldos y no reinicia nada. No borra datos ni imprime secretos."""
+import datetime
+import os
+import py_compile
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+AQUI = Path(__file__).resolve().parent
+H = Path.home()
+API = H / "rmv_capital" / "api"
+BIN = H / "rmv_capital" / "bin"
+APP = API / "app.py"
+SELLO = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+RESP = H / "rmv_capital" / "respaldos" / ("lanzamiento_" + SELLO)
+cambios = []   # (archivo, respaldo o None si es nuevo)
+avisos = []
+
+
+def log(*a):
+    print(*a, flush=True)
+
+
+def respaldar(p):
+    RESP.mkdir(parents=True, exist_ok=True)
+    if p.exists():
+        dst = RESP / p.name
+        shutil.copy2(p, dst)
+        cambios.append((p, dst))
+    else:
+        cambios.append((p, None))
+
+
+def restaurar_todo():
+    for p, dst in reversed(cambios):
+        try:
+            if dst is None:
+                if p.exists():
+                    p.unlink()
+            else:
+                shutil.copy2(dst, p)
+        except Exception as e:
+            log("No pude restaurar", p, e)
+    log("Se restauraron los respaldos de", RESP)
+
+
+def compila(p):
+    try:
+        py_compile.compile(str(p), doraise=True)
+        return True
+    except Exception as e:
+        log("Error de compilación en", p.name, ":", e)
+        return False
+
+
+def escribir(p, texto, modo=None):
+    respaldar(p)
+    p.write_text(texto, encoding="utf-8")
+    if modo:
+        os.chmod(p, modo)
+
+
+if not APP.is_file():
+    log("No encuentro", APP, "- no se cambió nada.")
+    sys.exit(1)
+
+# 1) módulo de registro seguro
+mod = API / "registro_seguro.py"
+nuevo = (AQUI / "registro_seguro.py").read_text(encoding="utf-8")
+if not mod.exists() or mod.read_text(encoding="utf-8") != nuevo:
+    escribir(mod, nuevo)
+    if not compila(mod):
+        restaurar_todo(); sys.exit(1)
+    log("[1] registro_seguro.py instalado")
+else:
+    log("[1] registro_seguro.py ya estaba al día")
+
+s = APP.read_text(encoding="utf-8")
+original = s
+
+# 2) guardia contra doble registro de rutas (choque api_payout / cep_list_m), sin borrar rutas
+GUARDIA = '''
+
+# RMV_GUARDIA_DOBLE_REGISTRO: si un módulo intenta registrar otra vez un endpoint que ya existe
+# con otra función, se conserva la ruta original y se ignora la repetida (antes Flask abortaba).
+if not getattr(app, "_rmv_guardia_doble_registro", False):
+    app._rmv_guardia_doble_registro = True
+    _rmv_add_url_rule_original = app.add_url_rule
+
+    def _rmv_add_url_rule(rule, endpoint=None, view_func=None, provide_automatic_options=None, **options):
+        _ep = endpoint
+        if _ep is None and view_func is not None:
+            _ep = getattr(view_func, "__name__", None)
+        if view_func is not None and _ep is not None:
+            _viejo = app.view_functions.get(_ep)
+            if _viejo is not None and _viejo != view_func:
+                print("RMV: registro repetido ignorado para endpoint", _ep)
+                return None
+        return _rmv_add_url_rule_original(rule, endpoint, view_func, provide_automatic_options, **options)
+
+    app.add_url_rule = _rmv_add_url_rule
+'''
+if "RMV_GUARDIA_DOBLE_REGISTRO" not in s:
+    m = re.search(r"^app\s*=\s*Flask\([^\n]*\)\s*$", s, re.M)
+    if m:
+        s = s[:m.end()] + GUARDIA + s[m.end():]
+        log("[2] guardia contra doble registro: se agregará después de crear app")
+    else:
+        avisos.append("No encontré 'app = Flask(' en app.py; guardia no agregada.")
+else:
+    log("[2] guardia contra doble registro ya estaba")
+
+# 3) enganche del registro seguro antes de arrancar
+HOOK = '''
+# RMV_REGISTRO_SEGURO
+try:
+    import sys as _rs_sys
+    _rs_sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from registro_seguro import instalar_registro_seguro
+    instalar_registro_seguro(app, globals().get("token_requerido"))
+    print("OK registro seguro enganchado")
+except Exception as _e:
+    print("WARN registro seguro no enganchado:", _e)
+
+'''
+if "RMV_REGISTRO_SEGURO" not in s:
+    m = None
+    for marca in ("\nif __name__ == '__main__':", '\nif __name__ == "__main__":'):
+        i = s.rfind(marca)
+        if i != -1:
+            m = i + 1
+            break
+    if m is None:
+        log("No encuentro el final de app.py (if __name__ ...). No se cambió app.py.")
+        restaurar_todo(); sys.exit(1)
+    s = s[:m] + HOOK + s[m:]
+    log("[3] enganche de registro seguro: se agregará antes del arranque")
+else:
+    log("[3] enganche de registro seguro ya estaba")
+
+if s != original:
+    escribir(APP, s)
+    if not compila(APP):
+        restaurar_todo(); sys.exit(1)
+
+# 4) parche probado de cep_multiclabe.py (idempotente)
+cep = API / "cep_multiclabe.py"
+if cep.exists():
+    c = cep.read_text(encoding="utf-8")
+    if "cep_list_m" in c and "in " in c and re.search(r'if\s+"cep_list_m"\s+in\s+\w+\.view_functions', c):
+        log("[4] cep_multiclabe.py ya tiene la guardia")
+    else:
+        mm = re.search(r"(def\s+registrar_rutas_cep_multiclabe\s*\(\s*([A-Za-z_]\w*)[^)]*\)\s*:\s*\n(?:[ \t]*\n)*)([ \t]+)", c)
+        if mm:
+            guardia = mm.group(3) + 'if "cep_list_m" in ' + mm.group(2) + '.view_functions: return\n'
+            c2 = c[:mm.end(1)] + guardia + c[mm.end(1):]
+            escribir(cep, c2)
+            if not compila(cep):
+                restaurar_todo(); sys.exit(1)
+            log("[4] guardia agregada a cep_multiclabe.py")
+        else:
+            avisos.append("cep_multiclabe.py no tiene la forma esperada; no se tocó (la guardia general lo cubre).")
+else:
+    log("[4] no hay cep_multiclabe.py; nada que parchar")
+
+# 5) vigía, respaldo y restauración
+BIN.mkdir(parents=True, exist_ok=True)
+for nombre, modo in (("rmv-vigia.sh", 0o755), ("rmv-respaldo.py", 0o755), ("rmv-restaurar.py", 0o755)):
+    dst = BIN / nombre
+    txt = (AQUI / nombre).read_text(encoding="utf-8")
+    if not dst.exists() or dst.read_text(encoding="utf-8") != txt:
+        escribir(dst, txt, modo)
+log("[5] vigía, respaldo y restauración en", BIN)
+
+# comprobación final de compilación
+for p in (APP, mod, cep):
+    if p.exists() and not compila(p):
+        restaurar_todo(); sys.exit(1)
+
+# 6) reinicio de Flask
+if shutil.which("sv"):
+    subprocess.run(["sv", "restart", "rmv-flask"], check=False)
+    log("[6] rmv-flask reiniciado")
+else:
+    avisos.append("No hay 'sv'; reinicia rmv-flask a mano.")
+
+# 7) arrancar vigía (si ya corre, el propio script sale)
+subprocess.Popen(["bash", str(BIN / "rmv-vigia.sh")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                 stdin=subprocess.DEVNULL, start_new_session=True)
+boot = H / ".termux" / "boot"
+try:
+    boot.mkdir(parents=True, exist_ok=True)
+    b = boot / "rmv-vigia-lanzamiento.sh"
+    b.write_text("#!/data/data/com.termux/files/usr/bin/bash\nsleep 25\ncommand -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock\n"
+                 "sv up rmv-flask\nsv up rmv-tunel\nbash \"$HOME/rmv_capital/bin/rmv-vigia.sh\"\n", encoding="utf-8")
+    os.chmod(b, 0o755)
+except Exception as e:
+    avisos.append("No se pudo dejar el arranque automático: %s" % e)
+log("[7] vigía iniciado")
+
+# 8) primer respaldo cifrado
+r = subprocess.run([sys.executable, str(BIN / "rmv-respaldo.py")], capture_output=True, text=True)
+log("[8]", (r.stdout or r.stderr).strip())
+
+if RESP.exists():
+    log("Respaldos de esta instalación:", RESP)
+for a in avisos:
+    log("AVISO:", a)
+log("INSTALACION_OK")

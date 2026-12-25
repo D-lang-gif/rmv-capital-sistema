@@ -4,12 +4,14 @@
  * Navegación con "#/..." (src/lib/rutas.ts) para que funcione al recargar.
  * Se construye con:  npm run build:pages   →  carpeta sitio/
  */
-import { StrictMode, useState, type ReactNode } from "react";
+import { StrictMode, useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { NexusApp } from "@/components/nexus/shell";
+import { RegistroApp } from "@/components/registro/registro-app";
+import { BotonInstalar } from "@/components/registro/instalar";
 import "@/styles.css";
 
 function Proveedores({ children }: { children: ReactNode }) {
@@ -31,10 +33,32 @@ function Proveedores({ children }: { children: ReactNode }) {
   );
 }
 
+function esRegistro() {
+  return typeof location !== "undefined" && /^#\/registro(\/|$)/.test(location.hash);
+}
+
+function Raiz() {
+  const [registro, setRegistro] = useState(esRegistro);
+  useEffect(() => {
+    const f = () => setRegistro(esRegistro());
+    window.addEventListener("hashchange", f);
+    return () => window.removeEventListener("hashchange", f);
+  }, []);
+  if (registro) return <RegistroApp />;
+  return (
+    <>
+      <NexusApp />
+      <div className="fixed top-2 right-2 z-50 w-40 opacity-90" data-testid="instalar-flotante">
+        <BotonInstalar compacto />
+      </div>
+    </>
+  );
+}
+
 createRoot(document.getElementById("raiz")!).render(
   <StrictMode>
     <Proveedores>
-      <NexusApp />
+      <Raiz />
     </Proveedores>
   </StrictMode>,
 );
