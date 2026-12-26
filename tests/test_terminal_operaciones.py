@@ -44,13 +44,13 @@ def test_comandos_fijos():
                  "/api/admin/retiros", "/api/admin/libro/abono", "/api/cep/comprobantes", "/api/cep/multiclabe",
                  "/api/payout/listar", "/api/payout/proveedores"]:
         assert ruta in LIB, ruta
-    assert "¿Confirmas? (si/no)" in LIB
+    assert "¿Confirmas?" not in LIB
     # No hay ejecución de comandos del sistema ni rutas libres
     assert "eval(" not in LIB and "child_process" not in LIB
 
 
 def test_pwa_actualizada():
-    assert 'const VERSION = "rmv-pwa-v4";' in SW
+    assert 'const VERSION = "rmv-pwa-v5";' in SW
 
 
 def test_comandos_de_dinero():
@@ -83,6 +83,22 @@ def test_rutas_del_telefono():
                  "/api/afiliado/pagos", "/api/bancomer/estado-cuenta", "/api/atm/retiro/timbrado", "/api/spei/orden",
                  "/api/envio_externo", "/api/swift/enviar"]:
         assert ruta in LIB3, ruta
-    assert "/api/admin/libro/transferir" not in LIB3
+    assert "/api/admin/libro/transferir" in LIB3
     RS = (RAIZ / "servidor_termux/registro_seguro.py").read_text(encoding="utf-8")
-    assert "/api/admin/libro/transferir" not in RS
+    assert '"/api/admin/libro/transferir"' in RS
+
+
+def test_sin_confirmaciones():
+    LIB4 = (RAIZ / "src/lib/banca/terminal-operaciones.ts").read_text(encoding="utf-8")
+    UI4 = (RAIZ / "src/components/operaciones/terminal-operaciones.tsx").read_text(encoding="utf-8")
+    assert "¿Confirmas?" not in LIB4 and "¿Confirmas?" not in UI4
+    assert "pide confirmación" not in LIB4
+    assert "r.pendiente.ejecutar()" in UI4
+
+
+def test_instalador_servicio_vigia():
+    INS = (RAIZ / "servidor_termux/instalar_lanzamiento.py").read_text(encoding="utf-8")
+    assert "RMV_VIGIA_SERVICIO" in INS and "sv-enable" in INS
+    V = (RAIZ / "servidor_termux/rmv-vigia-servicio.sh").read_text(encoding="utf-8")
+    assert "sv restart rmv-flask" in V and "sv restart rmv-tunel" in V and "termux-wake-lock" in V
+    assert "sleep 60" in V

@@ -3,9 +3,9 @@
  * Cada comando se traduce SOLO a una llamada fija de la API de RMV (relé de Cloudflare → servidor de Raúl).
  * No es una terminal del teléfono: no ejecuta comandos del sistema ni acepta rutas libres.
  * Los comandos que mueven dinero o cambian estados (aprobar, rechazar, autorizar, rechazar-retiro, abono)
- * piden confirmación "¿Confirmas? (si/no)" antes de llamar a la API.
+ * se ejecutan de inmediato, sin preguntas de confirmación.
  */
-import { RELE_RMV, ErrorRmv } from "./registro-seguro";
+import { RELE_RMV, ErrorRmv, esRolAdmin } from "./registro-seguro";
 
 export type SesionTerminal = { token: string; usuario: string; rol: string };
 export const CLAVE_SESION_ADMIN = "rmv_admin_sesion";
@@ -147,15 +147,15 @@ export const AYUDA: [string, [string, string][]][] = [
   ]],
   ["Administración", [
     ["registros [estado]", "registros de usuarios (por defecto: pendientes)"],
-    ["aprobar <folio|usuario>", "aprueba un registro pendiente (pide confirmación)"],
-    ["rechazar <folio|usuario> [motivo]", "rechaza un registro (pide confirmación)"],
+    ["aprobar <folio|usuario>", "aprueba un registro pendiente"],
+    ["rechazar <folio|usuario> [motivo]", "rechaza un registro"],
     ["auditoria", "bitácora de auditoría del registro seguro"],
     ["cep", "comprobantes CEP internos"],
     ["multiclabe", "cuentas multiclabe CEP"],
   ]],
   ["Dinero interno (libro RMV)", [
-    ["abono <usuario> <monto> [concepto]", "abono interno RMV a un usuario aprobado (pide confirmación)"],
-    ["transferir <usuario_destino> <monto> [concepto]", "transferencia interna RMV por la ruta existente /api/libro/transferir (pide confirmación)"],
+    ["abono <usuario> <monto> [concepto]", "abono interno RMV a un usuario aprobado"],
+    ["transferir <origen> <destino> <monto> [concepto]", "transferencia interna RMV entre dos usuarios aprobados, ordenada por el administrador"],
     ["saldo", "saldo del servidor"],
     ["cuentas", "cuentas del libro del servidor"],
     ["cuenta-maestra", "cuenta maestra"],
@@ -167,7 +167,7 @@ export const AYUDA: [string, [string, string][]][] = [
     ["payout | pagos | envios", "pagos (payout) registrados"],
     ["proveedores", "proveedores de payout y si están disponibles"],
     ["payout-estado <folio>", "estado de un payout PAY-…"],
-    ["enviar <clabe18> <monto> [nombre] [concepto]", "envía un payout por el proveedor configurado (pide confirmación; no envía si no hay proveedor)"],
+    ["enviar <clabe18> <monto> [nombre] [concepto]", "envía un payout por el proveedor configurado (no envía si no hay proveedor)"],
     ["pasarela", "operaciones y estadísticas de la pasarela"],
     ["afiliado-envios", "envíos registrados de afiliados"],
     ["afiliado-pagos", "pagos registrados de afiliados"],
@@ -177,16 +177,16 @@ export const AYUDA: [string, [string, string][]][] = [
   ["Retiros con token", [
     ["retiros [estado]", "retiros en efectivo RMV (todos, o filtrados por estado)"],
     ["retiro-token", "retiros autorizados que esperan cobro con código y PIN"],
-    ["autorizar <folio>", "autoriza un retiro pendiente (pide confirmación)"],
-    ["rechazar-retiro <folio> [motivo]", "rechaza un retiro (pide confirmación)"],
-    ["cobrar <codigo10> <pin4>", "cobra en punto RMV un retiro autorizado (pide confirmación)"],
+    ["autorizar <folio>", "autoriza un retiro pendiente"],
+    ["rechazar-retiro <folio> [motivo]", "rechaza un retiro"],
+    ["cobrar <codigo10> <pin4>", "cobra en punto RMV un retiro autorizado"],
   ]],
   ["Interbancario", [
     ["interbancaria | spei", "estado real de SPEI interbancario y órdenes SPEI de salida"],
     ["spei-ordenes", "órdenes SPEI de salida registradas"],
-    ["spei-orden <clabe18> <monto> [beneficiario] [concepto]", "crea una orden SPEI de salida solo si hay proveedor conectado (pide confirmación)"],
-    ["envio-externo <cuenta_origen> <clabe18> <monto> [beneficiario] [concepto]", "envío externo SPEI solo si hay proveedor conectado (pide confirmación)"],
-    ["swift <cuenta_beneficiario> <monto> [nombre] [bic] [moneda]", "envío SWIFT solo si hay proveedor conectado (pide confirmación)"],
+    ["spei-orden <clabe18> <monto> [beneficiario] [concepto]", "crea una orden SPEI de salida solo si hay proveedor conectado"],
+    ["envio-externo <cuenta_origen> <clabe18> <monto> [beneficiario] [concepto]", "envío externo SPEI solo si hay proveedor conectado"],
+    ["swift <cuenta_beneficiario> <monto> [nombre] [bic] [moneda]", "envío SWIFT solo si hay proveedor conectado"],
   ]],
 ];
 
@@ -196,7 +196,7 @@ export function lineasAyuda(): Linea[] {
     out.push(L("── " + seccion + " ──", "titulo"));
     for (const [c, d] of cmds) out.push(L("  " + c, "ok"), L("      " + d, "tenue"));
   }
-  out.push(L("Flechas ↑ ↓: historial de comandos. Los comandos con dinero o cambios piden confirmación si/no.", "tenue"));
+  out.push(L("Flechas ↑ ↓: historial de comandos. Los comandos se ejecutan de inmediato.", "tenue"));
   return out;
 }
 
@@ -320,7 +320,7 @@ export async function ejecutarComando(linea: string, ses: SesionTerminal): Promi
       const folio = res.folio;
       const motivo = cmd === "rechazar" ? (args.slice(1).join(" ") || "No aprobado") : "";
       return {
-        lineas: [L(`Vas a ${cmd.toUpperCase()} el registro ${folio}${args[0].toUpperCase() !== folio ? ` (usuario ${args[0]})` : ""}${motivo ? ` · motivo: ${motivo}` : ""}.`, "aviso"), L("¿Confirmas? (si/no)", "aviso")],
+        lineas: [L(`${cmd.toUpperCase()} el registro ${folio}${args[0].toUpperCase() !== folio ? ` (usuario ${args[0]})` : ""}${motivo ? ` · motivo: ${motivo}` : ""}.`, "aviso")],
         pendiente: {
           descripcion: `${cmd} ${folio}`,
           ejecutar: async () => revisar401(await llamarApi("/api/admin/registros", { method: "POST", body: JSON.stringify({ folio, accion: cmd, motivo }) }, token), `POST /api/admin/registros · ${cmd} ${folio}`),
@@ -336,7 +336,7 @@ export async function ejecutarComando(linea: string, ses: SesionTerminal): Promi
       const accion = cmd === "autorizar" ? "autorizar" : "rechazar";
       const motivo = accion === "rechazar" ? (args.slice(1).join(" ") || "Rechazado por el administrador") : "";
       return {
-        lineas: [L(`Vas a ${accion.toUpperCase()} el retiro ${folio}${motivo ? ` · motivo: ${motivo}` : ""}.`, "aviso"), L("¿Confirmas? (si/no)", "aviso")],
+        lineas: [L(`${accion.toUpperCase()} el retiro ${folio}${motivo ? ` · motivo: ${motivo}` : ""}.`, "aviso")],
         pendiente: {
           descripcion: `${accion} retiro ${folio}`,
           ejecutar: async () => revisar401(await llamarApi("/api/admin/retiros", { method: "POST", body: JSON.stringify({ folio, accion, motivo }) }, token), `POST /api/admin/retiros · ${accion} ${folio}`),
@@ -350,7 +350,7 @@ export async function ejecutarComando(linea: string, ses: SesionTerminal): Promi
       if (!monto) return { lineas: [L("Monto no válido. Ejemplo: abono juan 150.00", "aviso")] };
       const concepto = args.slice(2).join(" ") || "Abono interno RMV";
       return {
-        lineas: [L(`Vas a registrar un ABONO INTERNO RMV de $${monto} MXN a "${usuario}" · concepto: ${concepto}.`, "aviso"), L("¿Confirmas? (si/no)", "aviso")],
+        lineas: [L(`registrar un ABONO INTERNO RMV de $${monto} MXN a "${usuario}" · concepto: ${concepto}.`, "aviso")],
         pendiente: {
           descripcion: `abono ${usuario} ${monto}`,
           ejecutar: async () => revisar401(await llamarApi("/api/admin/libro/abono", { method: "POST", body: JSON.stringify({ usuario, monto, concepto }) }, token), "POST /api/admin/libro/abono"),
@@ -418,9 +418,8 @@ export async function ejecutarComando(linea: string, ses: SesionTerminal): Promi
       return {
         lineas: [
           ...previo,
-          L(`Vas a ENVIAR un payout de $${monto} MXN a la CLABE ••••${clabe.slice(-4)}${nombre ? ` (${nombre})` : ""} · concepto: ${concepto}.`, "aviso"),
+          L(`ENVIAR un payout de $${monto} MXN a la CLABE ••••${clabe.slice(-4)}${nombre ? ` (${nombre})` : ""} · concepto: ${concepto}.`, "aviso"),
           L(`Proveedores disponibles: ${disp.join(", ")}. El resultado lo decide el proveedor; aquí se mostrará tal cual.`, "tenue"),
-          L("¿Confirmas? (si/no)", "aviso"),
         ],
         pendiente: {
           descripcion: `enviar ${monto}`,
@@ -429,26 +428,47 @@ export async function ejecutarComando(linea: string, ses: SesionTerminal): Promi
       };
     }
     case "transferir": {
-      // Ruta existente del libro interno: POST /api/libro/transferir mueve saldo DESDE la cuenta de la sesión
-      // del usuario hacia "destino". No hay ruta de administrador para transferir entre dos usuarios.
-      let destino = "", montoArg = "", resto: string[] = [];
-      if (args.length >= 3 && montoTexto(args[2])) { destino = args[1]; montoArg = args[2]; resto = args.slice(3); }
-      else if (args.length >= 2) { destino = args[0]; montoArg = args[1]; resto = args.slice(2); }
-      else return uso("transferir <usuario_destino> <monto> [concepto]");
-      const monto = montoTexto(montoArg);
-      if (!monto) return { lineas: [L("Monto no válido. Ejemplo: transferir luis 150.00", "aviso")] };
-      const concepto = resto.join(" ") || "Movimiento interno RMV";
+      // Administrador: POST /api/admin/libro/transferir {origen, destino, monto, concepto, idempotencia}.
+      // Sesión que no es de administrador: ruta de usuario POST /api/libro/transferir (descuenta de su propia cuenta).
+      const admin = esRolAdmin(ses.rol);
       const idem = nuevaIdem();
+      if (admin) {
+        if (args.length < 3) return uso("transferir <origen> <destino> <monto> [concepto]");
+        const origen = args[0].toLowerCase();
+        const destino = args[1].toLowerCase();
+        const monto = montoTexto(args[2]);
+        if (!monto) return { lineas: [L("Monto no válido. Ejemplo: transferir ana luis 150.00", "aviso")] };
+        if (origen === destino) return { lineas: [L("El origen y el destino son el mismo usuario.", "aviso")] };
+        const concepto = args.slice(3).join(" ") || "Transferencia interna RMV (administrador)";
+        return {
+          lineas: [
+            L(`TRANSFERENCIA INTERNA RMV de $${monto} MXN: de "${origen}" a "${destino}" · concepto: ${concepto}.`, "aviso"),
+            L("Libro interno RMV. No sale a SPEI ni a ningún banco.", "tenue"),
+          ],
+          pendiente: {
+            descripcion: `transferir ${origen} ${destino} ${monto}`,
+            ejecutar: async () => {
+              const r = await llamarApi("/api/admin/libro/transferir", { method: "POST", body: JSON.stringify({ origen, destino, monto, concepto, idempotencia: idem }) }, token);
+              const res = revisar401(r, "POST /api/admin/libro/transferir");
+              if (r.status === 404 || r.status === 405) {
+                const msg = esObjeto(r.datos) && typeof r.datos.error === "string" ? r.datos.error : "";
+                if (!/cuenta/i.test(msg)) res.lineas.push(L("El servidor todavía no tiene la transferencia de administrador. Hay que instalar la actualización del servidor en Termux.", "aviso"));
+              }
+              return res;
+            },
+          },
+        };
+      }
+      if (args.length < 2) return uso("transferir <usuario_destino> <monto> [concepto]");
+      const destino = args[0].toLowerCase();
+      const monto = montoTexto(args[1]);
+      if (!monto) return { lineas: [L("Monto no válido. Ejemplo: transferir luis 150.00", "aviso")] };
+      const concepto = args.slice(2).join(" ") || "Movimiento interno RMV";
       return {
-        lineas: [
-          L(`Vas a TRANSFERIR $${monto} MXN del libro interno RMV a "${destino.toLowerCase()}" · concepto: ${concepto}.`, "aviso"),
-          L("Esta ruta (POST /api/libro/transferir) descuenta de la cuenta del usuario dueño de la sesión y abona al destino. No sale a SPEI ni a ningún banco.", "tenue"),
-          L("La sesión de administrador de esta terminal no es una sesión de usuario del libro; si el servidor la rechaza, se mostrará su respuesta tal cual.", "tenue"),
-          L("¿Confirmas? (si/no)", "aviso"),
-        ],
+        lineas: [L(`TRANSFERENCIA INTERNA RMV de $${monto} MXN a "${destino}" · concepto: ${concepto}.`, "aviso")],
         pendiente: {
           descripcion: `transferir ${destino} ${monto}`,
-          ejecutar: async () => revisar401(await llamarApi("/api/libro/transferir", { method: "POST", body: JSON.stringify({ destino: destino.toLowerCase(), monto, concepto, idempotencia: idem }) }, token), "POST /api/libro/transferir"),
+          ejecutar: async () => revisar401(await llamarApi("/api/libro/transferir", { method: "POST", body: JSON.stringify({ destino, monto, concepto, idempotencia: idem }) }, token), "POST /api/libro/transferir"),
         },
       };
     }
@@ -468,9 +488,8 @@ export async function ejecutarComando(linea: string, ses: SesionTerminal): Promi
       if (codigo.length !== 10 || pin.length !== 4) return { lineas: [L("El código debe tener 10 dígitos y el PIN 4 dígitos.", "aviso")] };
       return {
         lineas: [
-          L(`Vas a COBRAR un retiro con el código ••••••${codigo.slice(-4)} y su PIN.`, "aviso"),
+          L(`COBRAR un retiro con el código ••••••${codigo.slice(-4)} y su PIN.`, "aviso"),
           L("Si el código y el PIN son correctos, el retiro queda cobrado y se descuenta del libro interno. Entrega el efectivo solo después de ver el monto que responda el servidor.", "tenue"),
-          L("¿Confirmas? (si/no)", "aviso"),
         ],
         pendiente: {
           descripcion: "cobrar retiro",
@@ -533,7 +552,7 @@ export async function ejecutarComando(linea: string, ses: SesionTerminal): Promi
         return { lineas };
       }
       const idem = nuevaIdem();
-      lineas.push(L(`Vas a registrar: ${resumen}.`, "aviso"), L("¿Confirmas? (si/no)", "aviso"));
+      lineas.push(L(`registrar: ${resumen}.`, "aviso"));
       return {
         lineas,
         pendiente: {
