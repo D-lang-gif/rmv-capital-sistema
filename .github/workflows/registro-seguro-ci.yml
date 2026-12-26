@@ -8,6 +8,9 @@ on:
       - 'tests/test_registro_seguro.py'
       - 'tests/test_retiro_interno.py'
       - 'tests/test_admin_login_frontend.py'
+      - 'tests/test_terminal_operaciones.py'
+      - 'src/components/operaciones/**'
+      - 'src/lib/banca/terminal-operaciones.ts'
       - 'src/components/registro/**'
       - 'src/lib/banca/registro-seguro.ts'
       - '.github/workflows/registro-seguro-ci.yml'
@@ -31,6 +34,8 @@ jobs:
         run: python -m pytest tests/test_retiro_interno.py -v
       - name: Acceso de administrador por usuario (portal)
         run: python -m pytest tests/test_admin_login_frontend.py -v
+      - name: Terminal de Operaciones (portal)
+        run: python -m pytest tests/test_terminal_operaciones.py -v
       - name: Pruebas API v2 existentes
         run: PYTHONPATH=api python -m pytest tests/test_cash_v2.py -q
       - name: Sin secretos en servidor_termux

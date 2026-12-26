@@ -656,6 +656,9 @@ function Admin() {
         <span data-testid="admin-sesion">Sesión de administrador: <b>{ses.usuario}</b> ({ses.rol})</span>
         <button type="button" className="rounded border border-white/20 px-3 py-1" onClick={() => cerrar(null)} data-testid="admin-salir">Salir</button>
       </div>
+      <a href="#/operaciones" className="flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#7cc4ff]/50 bg-black/30 font-mono text-sm text-[#7cc4ff] hover:bg-[#7cc4ff]/10" data-testid="admin-terminal-operaciones">
+        ▸ Abrir Terminal de Operaciones
+      </a>
       <h2 className="text-lg font-bold">Aprobación de registros</h2>
       <button type="button" className={borde} onClick={cargar}>Actualizar registros</button>
       {aviso ? <p className="text-xs text-[#e0b15c]" role="status">{aviso}</p> : null}
