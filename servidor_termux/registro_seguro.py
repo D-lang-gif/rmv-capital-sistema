@@ -255,6 +255,43 @@ def validar_password(clave, usuario):
     return None
 
 
+def _cargar_env_produccion():
+    """Lee .env.produccion (mismas rutas que multipayout) sin pisar variables ya definidas."""
+    prod = Path(os.environ.get("RMV_PROD", str(Path.home() / "rmv_produccion"))).expanduser()
+    rmv = Path(os.environ.get("RMV_HOME", str(Path.home() / "rmv_capital"))).expanduser()
+    for p in (prod / ".env.produccion", prod / ".env", rmv / ".env.produccion", rmv / ".env"):
+        try:
+            if not p.is_file():
+                continue
+            for line in p.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                if line.startswith("export "):
+                    line = line[7:].strip()
+                k, v = line.split("=", 1)
+                k, v = k.strip(), v.strip().strip('"').strip("'")
+                if k and k not in os.environ:
+                    os.environ[k] = v
+        except Exception:
+            pass
+
+
+def _transfer_max_diario_centavos():
+    """RMV_TRANSFER_MAX_DIARIO en pesos MXN. Sin variable, vacía o 0 = sin límite."""
+    _cargar_env_produccion()
+    crudo = (os.environ.get("RMV_TRANSFER_MAX_DIARIO") or "").strip()
+    if not crudo:
+        return None
+    try:
+        v = Decimal(crudo.replace(",", "").replace("$", ""))
+    except InvalidOperation:
+        return None
+    if not v.is_finite() or v <= 0:
+        return None
+    return int(v * 100)
+
+
 def _centavos(monto):
     try:
         d = Decimal(str(monto).replace(",", "").strip())
@@ -1136,6 +1173,15 @@ def instalar_registro_seguro(app, token_requerido=None, **_kw):
                     return jsonify({"status": "ok", "folio": previo["folio"], "repetido": True})
             # Retiro interno RMV: el saldo retenido por retiros en curso no se puede transferir.
             _retenido = o["retenido_centavos"] if "retenido_centavos" in o.keys() else 0
+            tope = _transfer_max_diario_centavos()
+            if tope is not None:
+                desde = _iso(_ahora() - _dt.timedelta(days=1))
+                movido = cn.execute(
+                    "SELECT COALESCE(SUM(centavos),0) FROM libro_movs WHERE origen=? AND tipo='TRANSFERENCIA_INTERNA_RMV' "
+                    "AND creado>=?", (o["numero"], desde)).fetchone()[0]
+                if movido + centavos > tope:
+                    cn.execute("ROLLBACK")
+                    return err("Límite diario de transferencias internas configurado en el servidor (RMV_TRANSFER_MAX_DIARIO).", 409)
             if o["saldo_centavos"] - (_retenido or 0) < centavos:
                 cn.execute("ROLLBACK")
                 return err("Saldo insuficiente.", 409)
@@ -1192,8 +1238,8 @@ def instalar_registro_seguro(app, token_requerido=None, **_kw):
 
         def _cuenta(cn, txt):
             return cn.execute(
-                "SELECT lc.* FROM libro_cuentas lc JOIN registros r ON r.usuario=lc.usuario "
-                "WHERE (lc.usuario=? OR lc.numero=?) AND r.estado='aprobado'",
+                "SELECT lc.* FROM libro_cuentas lc "
+                "WHERE (lc.usuario=? OR lc.numero=?)",
                 (txt.lower(), txt.upper())).fetchone()
 
         cn = ctx.db()
@@ -1203,7 +1249,7 @@ def instalar_registro_seguro(app, token_requerido=None, **_kw):
             dst = _cuenta(cn, destino_txt)
             if not o or not dst:
                 cn.execute("ROLLBACK")
-                return err("La cuenta de origen o la de destino no existe o no está aprobada.", 404)
+                return err("La cuenta de origen o la de destino no existe.", 404)
             if dst["numero"] == o["numero"]:
                 cn.execute("ROLLBACK")
                 return err("El origen y el destino son la misma cuenta.", 400)
@@ -1226,13 +1272,15 @@ def instalar_registro_seguro(app, token_requerido=None, **_kw):
                 cn.execute("ROLLBACK")
                 return err("Saldo disponible insuficiente en la cuenta de origen.", 409,
                            disponible=_pesos(max(0, disponible)))
-            desde = _iso(_ahora() - _dt.timedelta(days=1))
-            movido = cn.execute(
-                "SELECT COALESCE(SUM(centavos),0) FROM libro_movs WHERE origen=? AND tipo='TRANSFERENCIA_INTERNA_RMV' "
-                "AND creado>=?", (o["numero"], desde)).fetchone()[0]
-            if movido + centavos > 5000000:
-                cn.execute("ROLLBACK")
-                return err("Límite diario de transferencias internas de la cuenta de origen (50,000.00 MXN).", 409)
+            tope = _transfer_max_diario_centavos()
+            if tope is not None:
+                desde = _iso(_ahora() - _dt.timedelta(days=1))
+                movido = cn.execute(
+                    "SELECT COALESCE(SUM(centavos),0) FROM libro_movs WHERE origen=? AND tipo='TRANSFERENCIA_INTERNA_RMV' "
+                    "AND creado>=?", (o["numero"], desde)).fetchone()[0]
+                if movido + centavos > tope:
+                    cn.execute("ROLLBACK")
+                    return err("Límite diario de transferencias internas configurado en el servidor (RMV_TRANSFER_MAX_DIARIO).", 409)
             cn.execute("UPDATE libro_cuentas SET saldo_centavos=saldo_centavos-? WHERE numero=?", (centavos, o["numero"]))
             cn.execute("UPDATE libro_cuentas SET saldo_centavos=saldo_centavos+? WHERE numero=?", (centavos, dst["numero"]))
             folio = _mov(cn, "TRANSFERENCIA_INTERNA_RMV", o["numero"], dst["numero"], centavos, concepto, idem)
@@ -1266,7 +1314,9 @@ def instalar_registro_seguro(app, token_requerido=None, **_kw):
     def rs_version():
         if request.method == "OPTIONS":
             return opciones()
+        tope = _transfer_max_diario_centavos()
         return jsonify({"status": "ok", "modulo": "registro_seguro", "version": VERSION_REGISTRO,
-                        "libro": "interno RMV", "spei_externo": False})
+                        "libro": "interno RMV", "spei_externo": False,
+                        "configuracion": {"RMV_TRANSFER_MAX_DIARIO": _pesos(tope) if tope else "sin límite"}})
 
     return True

@@ -167,7 +167,7 @@ export const AYUDA: [string, [string, string][]][] = [
     ["payout | pagos | envios", "pagos (payout) registrados"],
     ["proveedores", "proveedores de payout y si están disponibles"],
     ["payout-estado <folio>", "estado de un payout PAY-…"],
-    ["enviar <clabe18> <monto> [nombre] [concepto]", "envía un payout por el proveedor configurado (no envía si no hay proveedor)"],
+    ["enviar <clabe18> <monto> [nombre] [concepto]", "envía un payout: POST /api/payout y muestra la respuesta del servidor"],
     ["pasarela", "operaciones y estadísticas de la pasarela"],
     ["afiliado-envios", "envíos registrados de afiliados"],
     ["afiliado-pagos", "pagos registrados de afiliados"],
@@ -184,9 +184,9 @@ export const AYUDA: [string, [string, string][]][] = [
   ["Interbancario", [
     ["interbancaria | spei", "estado real de SPEI interbancario y órdenes SPEI de salida"],
     ["spei-ordenes", "órdenes SPEI de salida registradas"],
-    ["spei-orden <clabe18> <monto> [beneficiario] [concepto]", "crea una orden SPEI de salida solo si hay proveedor conectado"],
-    ["envio-externo <cuenta_origen> <clabe18> <monto> [beneficiario] [concepto]", "envío externo SPEI solo si hay proveedor conectado"],
-    ["swift <cuenta_beneficiario> <monto> [nombre] [bic] [moneda]", "envío SWIFT solo si hay proveedor conectado"],
+    ["spei-orden <clabe18> <monto> [beneficiario] [concepto]", "crea una orden SPEI: POST /api/spei/orden y muestra la respuesta del servidor"],
+    ["envio-externo <cuenta_origen> <clabe18> <monto> [beneficiario] [concepto]", "envío externo: POST /api/envio_externo y muestra la respuesta del servidor"],
+    ["swift <cuenta_beneficiario> <monto> [nombre] [bic] [moneda]", "envío SWIFT: POST /api/swift/enviar y muestra la respuesta del servidor"],
   ]],
 ];
 
@@ -399,28 +399,8 @@ export async function ejecutarComando(linea: string, ses: SesionTerminal): Promi
       if (!monto) return { lineas: [L("Monto no válido. Ejemplo: enviar 012345678901234567 150.00 Juan", "aviso")] };
       const nombre = args[2] || "";
       const concepto = args.slice(3).join(" ") || "Payout RMV";
-      const previo: Linea[] = [];
-      for (const [ruta, nombre] of [["/api/spei/config", "GET /api/spei/config"], ["/api/conexiones", "GET /api/conexiones"]] as [string, string][]) {
-        const q = await llamarApi(ruta, {}, token);
-        if (q.status === 401) return revisar401(q, nombre);
-        previo.push(...mostrarRespuesta(nombre, q));
-      }
-      const pr = await llamarApi("/api/payout/proveedores", {}, token);
-      if (pr.status === 401) return revisar401(pr, "GET /api/payout/proveedores");
-      const disp = esObjeto(pr.datos) ? Object.entries(pr.datos).filter(([, v]) => v === true || (esObjeto(v) && (v.disponible === true || v.configurado === true))).map(([k]) => k) : [];
-      if (!pr.ok || disp.length === 0) {
-        return { lineas: [
-          ...previo,
-          ...mostrarRespuesta("GET /api/payout/proveedores", pr),
-          L("No hay proveedor de payout disponible: no se envió nada.", "error"),
-        ] };
-      }
       return {
-        lineas: [
-          ...previo,
-          L(`ENVIAR un payout de $${monto} MXN a la CLABE ••••${clabe.slice(-4)}${nombre ? ` (${nombre})` : ""} · concepto: ${concepto}.`, "aviso"),
-          L(`Proveedores disponibles: ${disp.join(", ")}. El resultado lo decide el proveedor; aquí se mostrará tal cual.`, "tenue"),
-        ],
+        lineas: [L(`ENVIAR un payout de $${monto} MXN a la CLABE ••••${clabe.slice(-4)}${nombre ? ` (${nombre})` : ""} · concepto: ${concepto}.`, "tenue")],
         pendiente: {
           descripcion: `enviar ${monto}`,
           ejecutar: async () => revisar401(await llamarApi("/api/payout", { method: "POST", body: JSON.stringify({ clabe, monto, nombre, concepto }) }, token), "POST /api/payout"),
@@ -534,27 +514,9 @@ export async function ejecutarComando(linea: string, ses: SesionTerminal): Promi
         resumen = `ORDEN SPEI de $${monto} MXN a la CLABE ••••${clabe.slice(-4)}`;
       }
       const ruta = esExt ? "/api/envio_externo" : esSwift ? "/api/swift/enviar" : "/api/spei/orden";
-      const lineas: Linea[] = [];
-      const cfg = await llamarApi("/api/spei/config", {}, token);
-      if (cfg.status === 401) return revisar401(cfg, "GET /api/spei/config");
-      const cx = await llamarApi("/api/conexiones", {}, token);
-      if (cx.status === 401) return revisar401(cx, "GET /api/conexiones");
-      lineas.push(...mostrarRespuesta("GET /api/spei/config", cfg));
-      lineas.push(...mostrarRespuesta("GET /api/conexiones", cx));
-      const d = esObjeto(cfg.datos) ? cfg.datos : {};
-      const provs = esObjeto(cx.datos) && esObjeto(cx.datos.proveedores) ? cx.datos.proveedores : {};
-      const conectado = (v: unknown) => v === true || (esObjeto(v) && (v.configurado === true || v.disponible === true));
-      const alguno = Object.values(provs).some(conectado);
-      const stp = Object.entries(provs).some(([k, v]) => k.toLowerCase() === "stp" && conectado(v));
-      const ok = esSwift ? alguno : (stp || d.proveedor_url_configurada === true);
-      if (!ok) {
-        lineas.push(L(esSwift ? "No hay proveedor conectado: no se envió nada." : "SPEI interbancario: pendiente de conectar proveedor (STP). No se envió nada.", "error"));
-        return { lineas };
-      }
       const idem = nuevaIdem();
-      lineas.push(L(`registrar: ${resumen}.`, "aviso"));
       return {
-        lineas,
+        lineas: [L(`${resumen}.`, "tenue")],
         pendiente: {
           descripcion: cmd,
           ejecutar: async () => revisar401(await llamarApi(ruta, { method: "POST", headers: { "Idempotency-Key": idem }, body: JSON.stringify(cuerpo) }, token), `POST ${ruta}`),
@@ -564,28 +526,11 @@ export async function ejecutarComando(linea: string, ses: SesionTerminal): Promi
     case "spei-ordenes": return get(token, "/api/spei/ordenes", "GET /api/spei/ordenes");
     case "interbancaria": case "interbancarias": case "spei": {
       const lineas: Linea[] = [];
-      const cfg = await llamarApi("/api/spei/config", {}, token);
-      if (cfg.status === 401) return revisar401(cfg, "GET /api/spei/config");
-      const cx = await llamarApi("/api/conexiones", {}, token);
-      if (cx.status === 401) return revisar401(cx, "GET /api/conexiones");
-      const d = esObjeto(cfg.datos) ? cfg.datos : {};
-      const provs = esObjeto(cx.datos) && esObjeto(cx.datos.proveedores) ? cx.datos.proveedores : {};
-      const stpRaw = Object.entries(provs).find(([k]) => k.toLowerCase() === "stp");
-      const stpV = stpRaw ? stpRaw[1] : undefined;
-      const stp = stpV === true || (esObjeto(stpV) && stpV.configurado === true);
-      const proveedorOk = d.proveedor_url_configurada === true;
-      if (cfg.ok) lineas.push(...mostrarRespuesta("GET /api/spei/config", cfg));
-      if (cx.ok) lineas.push(...mostrarRespuesta("GET /api/conexiones", cx));
-      if (!cfg.ok && !cx.ok) lineas.push(...mostrarRespuesta("GET /api/spei/config", cfg));
-      if (stp || proveedorOk) {
-        lineas.push(L(`SPEI interbancario: proveedor configurado (modo ${String(d.modo ?? "—")}, envío automático ${d.auto_execute === true ? "sí" : "no"}).`, "ok"));
-      } else {
-        lineas.push(L("SPEI interbancario: pendiente de conectar proveedor (STP)", "aviso"));
+      for (const ruta of ["/api/spei/config", "/api/conexiones", "/api/spei/ordenes"]) {
+        const q = await llamarApi(ruta, {}, token);
+        if (q.status === 401) return revisar401(q, `GET ${ruta}`);
+        lineas.push(...mostrarRespuesta(`GET ${ruta}`, q));
       }
-      const ord = await llamarApi("/api/spei/ordenes", {}, token);
-      if (ord.status === 401) return revisar401(ord, "GET /api/spei/ordenes");
-      lineas.push(...mostrarRespuesta("GET /api/spei/ordenes", ord));
-      lineas.push(L("Esta terminal no simula transferencias interbancarias ni genera folios o CEP.", "tenue"));
       return { lineas };
     }
     default:

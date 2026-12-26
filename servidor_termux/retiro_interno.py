@@ -16,10 +16,16 @@ Flujo
   3. Usuario: GET /api/retiros · POST /api/retiros/<folio>/revelar {codigo: TOTP}
      → genera el código (10 dígitos) y el PIN (4 dígitos) y los muestra UNA sola vez.
   4. Punto RMV (admin/operador con rol admin): POST /api/admin/retiros/cobrar {codigo, pin}
-     → verifica, marca "cobrado" y asienta el cargo definitivo. 3 intentos fallidos bloquean el código.
+     → verifica, marca "cobrado" y asienta el cargo definitivo.
 
-Estos códigos se cobran SOLO en un punto RMV. No son códigos de cajero bancario (RED, Prosa,
-multirred) ni datos bancarios oficiales. El código y el PIN nunca se guardan ni se registran en claro.
+Límites y vigencias: los decide la configuración del servidor (.env.produccion). Si la variable
+no está o vale 0, no hay límite / no hay vencimiento / no hay bloqueo por PIN.
+  RMV_RETIRO_MAX_POR_RETIRO   máximo por retiro, en pesos MXN
+  RMV_RETIRO_MAX_DIARIO      máximo por usuario por día, en pesos MXN
+  RMV_RETIRO_VIGENCIA_MIN    minutos de vigencia del código revelado/autorizado
+  RMV_RETIRO_CADUCIDAD_H     horas para que caduque una solicitud sin revisar
+  RMV_RETIRO_INTENTOS_PIN    intentos de PIN incorrecto antes de bloquear el código
+El código y el PIN nunca se guardan ni se registran en claro.
 """
 import datetime as _dt
 import hashlib
@@ -36,30 +42,92 @@ from zoneinfo import ZoneInfo
 import registro_seguro as RS
 
 VERSION_RETIRO = "1.0.0"
-AVISO = "Se cobra en un punto RMV. No funciona en cajeros bancarios."
-ETIQUETA = "Retiro en efectivo interno RMV en punto RMV (no es retiro en cajero bancario)"
+ETIQUETA = "Retiro en efectivo interno RMV"
 ACTIVOS = ("pendiente", "autorizado")
-MAX_INTENTOS = 3
 ZONA_MX = ZoneInfo("America/Mexico_City")
 
 _LOCK = threading.RLock()
 
 
-def _env_int(nombre, defecto, minimo=1):
-    try:
-        v = int(os.environ.get(nombre, "") or defecto)
-    except ValueError:
-        v = defecto
-    return max(minimo, v)
+def cargar_env_produccion():
+    """Lee .env.produccion (mismas rutas que multipayout) sin pisar variables ya definidas."""
+    from pathlib import Path
+    prod = Path(os.environ.get("RMV_PROD", str(Path.home() / "rmv_produccion"))).expanduser()
+    rmv = Path(os.environ.get("RMV_HOME", str(Path.home() / "rmv_capital"))).expanduser()
+    for p in (prod / ".env.produccion", prod / ".env", rmv / ".env.produccion", rmv / ".env"):
+        try:
+            if not p.is_file():
+                continue
+            for line in p.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                if line.startswith("export "):
+                    line = line[7:].strip()
+                k, v = line.split("=", 1)
+                k, v = k.strip(), v.strip().strip('"').strip("'")
+                if k and k not in os.environ:
+                    os.environ[k] = v
+        except Exception:
+            pass
+
+
+def _numero_env(nombres):
+    """Primer valor definido de la lista. None si no está, está vacío, es 0 o no es válido."""
+    from decimal import Decimal, InvalidOperation
+    for nombre in nombres:
+        crudo = os.environ.get(nombre)
+        if crudo is None or str(crudo).strip() == "":
+            continue
+        try:
+            v = Decimal(str(crudo).replace(",", "").replace("$", "").strip())
+        except InvalidOperation:
+            return None
+        if not v.is_finite() or v <= 0:
+            return None
+        return v
+    return None
 
 
 def limites_config():
+    cargar_env_produccion()
+    por = _numero_env(("RMV_RETIRO_MAX_POR_RETIRO",))
+    if por is None and not (os.environ.get("RMV_RETIRO_MAX_POR_RETIRO") or "").strip():
+        viejo = _numero_env(("RMV_RETIRO_MAX_CENTAVOS",))
+        por_cent = int(viejo) if viejo is not None else None
+    else:
+        por_cent = int(por * 100) if por is not None else None
+    dia = _numero_env(("RMV_RETIRO_MAX_DIARIO",))
+    if dia is None and not (os.environ.get("RMV_RETIRO_MAX_DIARIO") or "").strip():
+        viejo = _numero_env(("RMV_RETIRO_DIA_CENTAVOS",))
+        dia_cent = int(viejo) if viejo is not None else None
+    else:
+        dia_cent = int(dia * 100) if dia is not None else None
+    vig = _numero_env(("RMV_RETIRO_VIGENCIA_MIN",))
+    if vig is None and not (os.environ.get("RMV_RETIRO_VIGENCIA_MIN") or "").strip():
+        viejo = _numero_env(("RMV_RETIRO_VIGENCIA_SEG",))
+        vig_seg = int(viejo) if viejo is not None else 0
+    else:
+        vig_seg = int(vig * 60) if vig is not None else 0
+    cad = _numero_env(("RMV_RETIRO_CADUCIDAD_H",))
+    if cad is None and not (os.environ.get("RMV_RETIRO_CADUCIDAD_H") or "").strip():
+        viejo = _numero_env(("RMV_RETIRO_PENDIENTE_SEG",))
+        cad_seg = int(viejo) if viejo is not None else 0
+    else:
+        cad_seg = int(cad * 3600) if cad is not None else 0
+    intentos = _numero_env(("RMV_RETIRO_INTENTOS_PIN",))
+    limp = os.environ.get("RMV_RETIRO_LIMPIEZA_SEG", "")
+    try:
+        limpieza = max(5, int(limp)) if str(limp).strip() else 60
+    except ValueError:
+        limpieza = 60
     return {
-        "max_retiro_centavos": _env_int("RMV_RETIRO_MAX_CENTAVOS", 500_000),
-        "max_dia_centavos": _env_int("RMV_RETIRO_DIA_CENTAVOS", 1_000_000),
-        "vigencia_seg": _env_int("RMV_RETIRO_VIGENCIA_SEG", 30 * 60, 60),
-        "pendiente_seg": _env_int("RMV_RETIRO_PENDIENTE_SEG", 72 * 3600, 600),
-        "limpieza_seg": _env_int("RMV_RETIRO_LIMPIEZA_SEG", 60, 5),
+        "max_retiro_centavos": por_cent,
+        "max_dia_centavos": dia_cent,
+        "vigencia_seg": vig_seg,
+        "pendiente_seg": cad_seg,
+        "intentos_pin": int(intentos) if intentos is not None else 0,
+        "limpieza_seg": limpieza,
     }
 
 
@@ -157,7 +225,10 @@ def instalar_retiro_interno(app, token_requerido=None, **_kw):
     app._rmv_retiro_interno = True
     preparar_esquema(ctx)
     k_codigo = RS._llave("retiro_codigo_hmac.key")
-    cfg = limites_config()
+    class _CfgViva(dict):
+        def __getitem__(self, k):
+            return limites_config()[k]
+    cfg = _CfgViva()
 
     # ── utilidades ──
     def ip_cliente():
@@ -284,8 +355,10 @@ def instalar_retiro_interno(app, token_requerido=None, **_kw):
                             (ahora,)).fetchall():
             _liberar(cn, f, "caducado", "retiro_caducado", "sistema", "venció la vigencia del código")
             n += 1
-        for f in cn.execute("SELECT * FROM retiros WHERE estado='pendiente' AND creado_ts+?<=?",
-                            (cfg["pendiente_seg"], ahora)).fetchall():
+        pendientes = [] if not cfg["pendiente_seg"] else cn.execute(
+            "SELECT * FROM retiros WHERE estado='pendiente' AND creado_ts+?<=?",
+            (cfg["pendiente_seg"], ahora)).fetchall()
+        for f in pendientes:
             _liberar(cn, f, "caducado", "retiro_caducado", "sistema", "la solicitud no fue revisada a tiempo")
             n += 1
         return n
@@ -318,10 +391,9 @@ def instalar_retiro_interno(app, token_requerido=None, **_kw):
         d = {"folio": f["folio"], "monto": _pesos(f["centavos"]), "monto_centavos": f["centavos"],
              "punto": f["punto"] or "", "estado": f["estado"], "creado": f["creado"],
              "motivo": f["motivo"] or "", "resuelto": f["resuelto"] or None,
-             "codigo_expira": _iso_ts(f["codigo_expira_ts"]) if f["estado"] == "autorizado" else None,
-             "segundos_restantes": max(0, f["codigo_expira_ts"] - ahora) if f["estado"] == "autorizado" else None,
-             "cobrado": f["cobrado"] or None, "movimiento": f["mov_folio"] or None,
-             "aviso": AVISO}
+             "codigo_expira": _iso_ts(f["codigo_expira_ts"]) if f["estado"] == "autorizado" and f["codigo_expira_ts"] else None,
+             "segundos_restantes": max(0, f["codigo_expira_ts"] - ahora) if f["estado"] == "autorizado" and f["codigo_expira_ts"] else None,
+             "cobrado": f["cobrado"] or None, "movimiento": f["mov_folio"] or None}
         if admin:
             d.update({"usuario": f["usuario"], "cuenta": f["cuenta"], "resuelto_por": f["resuelto_por"] or None,
                       "cobrado_por": f["cobrado_por"] or None, "intentos_fallidos": f["intentos"],
@@ -361,14 +433,14 @@ def instalar_retiro_interno(app, token_requerido=None, **_kw):
                 if not hmac.compare_digest(previo["idem_huella"], huella):
                     return err("Esa Idempotency-Key ya se usó con otros datos.", 409)
                 return jsonify({"status": "ok", "repetido": True, "retiro": _vista(previo)}), 200
-            if monto > cfg["max_retiro_centavos"]:
+            if cfg["max_retiro_centavos"] is not None and monto > cfg["max_retiro_centavos"]:
                 cn.execute("COMMIT")
                 return err("El monto supera el máximo por retiro ($%s MXN)." % _pesos(cfg["max_retiro_centavos"]), 409,
                            maximo_retiro=_pesos(cfg["max_retiro_centavos"]))
             dia = _dia_mx()
             usado = cn.execute("SELECT COALESCE(SUM(centavos),0) FROM retiros WHERE usuario=? AND dia_mx=? "
                                "AND estado IN ('pendiente','autorizado','cobrado')", (g.rs_usuario, dia)).fetchone()[0]
-            if usado + monto > cfg["max_dia_centavos"]:
+            if cfg["max_dia_centavos"] is not None and usado + monto > cfg["max_dia_centavos"]:
                 cn.execute("COMMIT")
                 return err("Supera el máximo de retiros por día ($%s MXN)." % _pesos(cfg["max_dia_centavos"]), 409,
                            maximo_dia=_pesos(cfg["max_dia_centavos"]), usado_hoy=_pesos(usado))
@@ -411,10 +483,10 @@ def instalar_retiro_interno(app, token_requerido=None, **_kw):
         filas = cn.execute("SELECT * FROM retiros WHERE usuario=? ORDER BY id DESC LIMIT 100", (g.rs_usuario,)).fetchall()
         c = cn.execute("SELECT * FROM libro_cuentas WHERE usuario=?", (g.rs_usuario,)).fetchone()
         cn.close()
-        salida = {"status": "ok", "retiros": [_vista(f) for f in filas], "aviso": AVISO,
-                  "limites": {"maximo_retiro": _pesos(cfg["max_retiro_centavos"]),
-                              "maximo_dia": _pesos(cfg["max_dia_centavos"]),
-                              "vigencia_codigo_min": cfg["vigencia_seg"] // 60}}
+        salida = {"status": "ok", "retiros": [_vista(f) for f in filas],
+                  "limites": {"maximo_retiro": _pesos(cfg["max_retiro_centavos"]) if cfg["max_retiro_centavos"] else "sin límite",
+                              "maximo_dia": _pesos(cfg["max_dia_centavos"]) if cfg["max_dia_centavos"] else "sin límite",
+                              "vigencia_codigo_min": (cfg["vigencia_seg"] // 60) if cfg["vigencia_seg"] else None}}
         if c:
             salida.update({"saldo": _pesos(c["saldo_centavos"]), "retenido": _pesos(c["retenido_centavos"]),
                            "disponible": _pesos(_disponible(c))})
@@ -465,7 +537,7 @@ def instalar_retiro_interno(app, token_requerido=None, **_kw):
             pin = "".join(str(secrets.randbelow(10)) for _ in range(4))
             sal = secrets.token_bytes(16)
             ahora = int(time.time())
-            expira = ahora + cfg["vigencia_seg"]
+            expira = (ahora + cfg["vigencia_seg"]) if cfg["vigencia_seg"] else 0
             cn.execute("UPDATE retiros SET revelado=1, revelado_ts=?, codigo_idx=?, codigo_sal=?, codigo_hash=?, "
                        "codigo_expira_ts=?, intentos=0 WHERE id=?",
                        (ahora, idx, sal.hex(), _hash_codigo(k_codigo, sal, codigo, pin), expira, f["id"]))
@@ -479,8 +551,7 @@ def instalar_retiro_interno(app, token_requerido=None, **_kw):
         cn.close()
         return jsonify({"status": "ok", "folio": folio, "monto": _pesos(f["centavos"]),
                         "codigo_retiro": codigo, "pin": pin, "expira": _iso_ts(expira),
-                        "vigencia_min": cfg["vigencia_seg"] // 60, "punto": f["punto"] or "",
-                        "aviso": AVISO,
+                        "vigencia_min": (cfg["vigencia_seg"] // 60) if cfg["vigencia_seg"] else None, "punto": f["punto"] or "",
                         "importante": "Guárdalo ahora: se muestra una sola vez. Entrégalo solo a la persona del punto RMV."})
 
     # ── admin: listar y decidir ──
@@ -500,7 +571,7 @@ def instalar_retiro_interno(app, token_requerido=None, **_kw):
             pend = cn.execute("SELECT COUNT(*) FROM retiros WHERE estado='pendiente'").fetchone()[0]
             cn.close()
             return jsonify({"status": "ok", "pendientes": pend, "retiros": [_vista(f, admin=True) for f in filas],
-                            "aviso": AVISO})
+                            })
         try:
             d = cuerpo_json()
             folio = RS._texto(d.get("folio"), 40)
@@ -535,7 +606,7 @@ def instalar_retiro_interno(app, token_requerido=None, **_kw):
                 # Ventana para revelar: si no lo revela, caduca y se libera la retención.
                 cn.execute("UPDATE retiros SET estado='autorizado', resuelto=?, resuelto_por=?, motivo=?, "
                            "autorizado_ts=?, codigo_expira_ts=? WHERE id=?",
-                           (RS._iso(), quien, motivo, ahora, ahora + cfg["vigencia_seg"], f["id"]))
+                           (RS._iso(), quien, motivo, ahora, (ahora + cfg["vigencia_seg"]) if cfg["vigencia_seg"] else 0, f["id"]))
                 ctx.auditar(cn, "retiro_autorizado", quien, {"folio": folio, "usuario": f["usuario"],
                                                             "monto": _pesos(f["centavos"]), "motivo": motivo})
             else:
@@ -584,16 +655,16 @@ def instalar_retiro_interno(app, token_requerido=None, **_kw):
             esperado = _hash_codigo(k_codigo, bytes.fromhex(f["codigo_sal"]), codigo, pin)
             if not hmac.compare_digest(esperado, f["codigo_hash"]):
                 intentos = f["intentos"] + 1
-                if intentos >= MAX_INTENTOS:
+                if cfg["intentos_pin"] and intentos >= cfg["intentos_pin"]:
                     _liberar(cn, f, "bloqueado", "retiro_bloqueado_intentos", quien,
                              "bloqueado tras %d intentos fallidos" % intentos)
                     cn.execute("UPDATE retiros SET intentos=? WHERE id=?", (intentos, f["id"]))
                     cn.execute("COMMIT")
-                    return err("Código bloqueado tras %d intentos fallidos. La retención se liberó." % MAX_INTENTOS, 423)
+                    return err("Código bloqueado tras %d intentos fallidos. La retención se liberó." % cfg["intentos_pin"], 423)
                 cn.execute("UPDATE retiros SET intentos=? WHERE id=?", (intentos, f["id"]))
                 ctx.auditar(cn, "retiro_cobro_pin_incorrecto", quien, {"folio": f["folio"], "intentos": intentos})
                 cn.execute("COMMIT")
-                return err("PIN incorrecto.", 401, intentos_restantes=MAX_INTENTOS - intentos)
+                return err("PIN incorrecto.", 401, intentos_restantes=(cfg["intentos_pin"] - intentos) if cfg["intentos_pin"] else None)
             c = cn.execute("SELECT * FROM libro_cuentas WHERE numero=?", (f["cuenta"],)).fetchone()
             if not c or c["saldo_centavos"] < f["centavos"] or (c["retenido_centavos"] or 0) < f["centavos"]:
                 cn.execute("COMMIT")
@@ -633,9 +704,16 @@ def instalar_retiro_interno(app, token_requerido=None, **_kw):
     def ri_version():
         if request.method == "OPTIONS":
             return opciones()
+        c = limites_config()
         return jsonify({"status": "ok", "modulo": "retiro_interno", "version": VERSION_RETIRO,
-                        "libro": "interno RMV", "cobro": "punto RMV", "cajeros_bancarios": False,
-                        "aviso": AVISO})
+                        "libro": "interno RMV",
+                        "configuracion": {
+                            "RMV_RETIRO_MAX_POR_RETIRO": _pesos(c["max_retiro_centavos"]) if c["max_retiro_centavos"] else "sin límite",
+                            "RMV_RETIRO_MAX_DIARIO": _pesos(c["max_dia_centavos"]) if c["max_dia_centavos"] else "sin límite",
+                            "RMV_RETIRO_VIGENCIA_MIN": (c["vigencia_seg"] // 60) if c["vigencia_seg"] else "sin vencimiento",
+                            "RMV_RETIRO_CADUCIDAD_H": (c["pendiente_seg"] // 3600) if c["pendiente_seg"] else "sin caducidad",
+                            "RMV_RETIRO_INTENTOS_PIN": c["intentos_pin"] if c["intentos_pin"] else "sin bloqueo",
+                        }})
 
     # Respuestas de retiros nunca en caché (también si el registro no puso encabezados).
     @app.after_request

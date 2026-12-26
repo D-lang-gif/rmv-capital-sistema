@@ -172,7 +172,7 @@ if s != original:
     if not compila(APP):
         restaurar_todo(); sys.exit(1)
 
-# 3b) módulo de retiro interno RMV (códigos que se cobran en un punto RMV, no en cajeros bancarios)
+# 3b) módulo de retiro interno RMV
 modr = API / "retiro_interno.py"
 nuevor = (AQUI / "retiro_interno.py").read_text(encoding="utf-8")
 if not modr.exists() or modr.read_text(encoding="utf-8") != nuevor:
@@ -367,6 +367,27 @@ log("[7] vigía:" , "servicio rmv-vigia" if _servicio_vigia else "segundo plano"
 # 8) primer respaldo cifrado
 r = subprocess.run([sys.executable, str(BIN / "rmv-respaldo.py")], capture_output=True, text=True)
 log("[8]", (r.stdout or r.stderr).strip())
+
+
+# 9) configuración efectiva de límites (la decide .env.produccion; sin variable o 0 = sin límite)
+try:
+    sys.path.insert(0, str(API))
+    import importlib
+    _ri = importlib.import_module("retiro_interno")
+    _rs = importlib.import_module("registro_seguro")
+    _c = _ri.limites_config()
+    def _m(v):
+        return ("%d.%02d" % (v // 100, v % 100)) if v else "sin límite"
+    log("[9] configuración del servidor:")
+    log("    RMV_RETIRO_MAX_POR_RETIRO =", _m(_c["max_retiro_centavos"]))
+    log("    RMV_RETIRO_MAX_DIARIO =", _m(_c["max_dia_centavos"]))
+    log("    RMV_RETIRO_VIGENCIA_MIN =", (_c["vigencia_seg"] // 60) if _c["vigencia_seg"] else "sin vencimiento")
+    log("    RMV_RETIRO_CADUCIDAD_H =", (_c["pendiente_seg"] // 3600) if _c["pendiente_seg"] else "sin caducidad")
+    log("    RMV_RETIRO_INTENTOS_PIN =", _c["intentos_pin"] if _c["intentos_pin"] else "sin bloqueo")
+    _t = _rs._transfer_max_diario_centavos()
+    log("    RMV_TRANSFER_MAX_DIARIO =", _m(_t))
+except Exception as e:
+    log("[9] no se pudo leer la configuración:", e)
 
 if RESP.exists():
     log("Respaldos de esta instalación:", RESP)

@@ -135,7 +135,7 @@ export function registroNuevoDisponible() {
   return pedir<{ version: string }>("/api/registro/version");
 }
 
-/* ── Retiro en efectivo interno RMV (se cobra en un punto RMV; no funciona en cajeros bancarios) ── */
+/* ── Retiro en efectivo interno RMV ── */
 export type RetiroUsuario = {
   folio: string; monto: string; monto_centavos: number; punto: string; estado: string; creado: string;
   motivo: string; codigo_expira: string | null; segundos_restantes: number | null; cobrado: string | null;
@@ -146,7 +146,7 @@ export type ListaRetiros = {
   limites: { maximo_retiro: string; maximo_dia: string; vigencia_codigo_min: number };
 };
 export type CodigoRevelado = {
-  folio: string; monto: string; codigo_retiro: string; pin: string; expira: string; vigencia_min: number;
+  folio: string; monto: string; codigo_retiro: string; pin: string; expira: string | null; vigencia_min: number | null;
   punto: string; aviso: string; importante: string;
 };
 

@@ -276,7 +276,6 @@ function MiLibro({ ses, onSalir }: { ses: Sesion; onSalir: () => void }) {
   );
 }
 
-const AVISO_RETIRO = "Se cobra en un punto RMV. No funciona en cajeros bancarios.";
 
 const NOMBRE_ESTADO: Record<string, string> = {
   pendiente: "Pendiente de autorización",
@@ -338,9 +337,8 @@ function RetirosUsuario({ ses }: { ses: Sesion }) {
   return (
     <section className="mt-2 flex flex-col gap-3 border-t border-white/10 pt-3" data-testid="retiro-efectivo-rmv">
       <h3 className="text-base font-bold text-[#e0b15c]">Retiro en efectivo RMV</h3>
-      <p className="rounded-lg border border-[#e0b15c]/50 bg-[#e0b15c]/10 p-2 text-xs font-semibold text-[#e0b15c]" role="note">{AVISO_RETIRO}</p>
       {lista ? (
-        <p className="text-xs text-fg-muted">Disponible <b>${lista.disponible ?? "0.00"}</b> · Retenido por retiros ${lista.retenido ?? "0.00"} · Máximo por retiro ${lista.limites.maximo_retiro} · por día ${lista.limites.maximo_dia}</p>
+        <p className="text-xs text-fg-muted">Disponible <b>${lista.disponible ?? "0.00"}</b> · Retenido por retiros ${lista.retenido ?? "0.00"} · Máximo por retiro ${lista.limites?.maximo_retiro ?? "sin límite"} · por día ${lista.limites?.maximo_dia ?? "sin límite"}</p>
       ) : null}
       <form onSubmit={solicitar} className="flex flex-col gap-2">
         <input className={campo} placeholder="Monto a retirar (ej. 250.00)" inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} />
@@ -355,9 +353,8 @@ function RetirosUsuario({ ses }: { ses: Sesion }) {
           <p className="font-mono text-2xl tracking-[0.2em] text-[#00d4aa]">{codigo.codigo_retiro}</p>
           <p className="text-xs text-fg-muted">PIN</p>
           <p className="font-mono text-2xl tracking-[0.3em] text-[#00d4aa]">{codigo.pin}</p>
-          <p className="text-xs">Vence: {new Date(codigo.expira).toLocaleString("es-MX")}</p>
+          <p className="text-xs">{codigo.expira ? `Vence: ${new Date(codigo.expira).toLocaleString("es-MX")}` : "Sin vencimiento"}</p>
           <p className="text-xs font-semibold text-[#e0b15c]">{codigo.importante}</p>
-          <p className="text-xs font-semibold text-[#e0b15c]">{AVISO_RETIRO}</p>
           <button type="button" className={borde} onClick={() => setCodigo(null)}>Ya lo guardé, ocultar</button>
         </div>
       ) : null}
@@ -477,7 +474,6 @@ function RetirosAdmin({ token, onSesionInvalida }: { token: string; onSesionInva
   return (
     <div className="mt-2 flex flex-col gap-3 border-t border-white/10 pt-3" data-testid="admin-retiros">
       <h3 className="text-base font-bold text-[#e0b15c]">Retiros en efectivo RMV</h3>
-      <p className="text-xs text-fg-muted">{AVISO_RETIRO}</p>
       <button type="button" className={borde} onClick={cargar}>Actualizar retiros</button>
       {aviso ? <p className="text-xs text-[#e0b15c]" role="status">{aviso}</p> : null}
       {lista ? (
