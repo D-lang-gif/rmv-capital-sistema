@@ -12,6 +12,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { NexusApp } from "@/components/nexus/shell";
 import { RegistroApp } from "@/components/registro/registro-app";
 import { BotonInstalar } from "@/components/registro/instalar";
+import { TerminalOperaciones } from "@/components/operaciones/terminal-operaciones";
 import "@/styles.css";
 
 function Proveedores({ children }: { children: ReactNode }) {
@@ -33,17 +34,23 @@ function Proveedores({ children }: { children: ReactNode }) {
   );
 }
 
+function esOperaciones() {
+  return typeof location !== "undefined" && /^#\/operaciones(\/|$|\?)/.test(location.hash);
+}
+
 function esRegistro() {
   return typeof location !== "undefined" && /^#\/registro(\/|$)/.test(location.hash);
 }
 
 function Raiz() {
   const [registro, setRegistro] = useState(esRegistro);
+  const [operaciones, setOperaciones] = useState(esOperaciones);
   useEffect(() => {
-    const f = () => setRegistro(esRegistro());
+    const f = () => { setRegistro(esRegistro()); setOperaciones(esOperaciones()); };
     window.addEventListener("hashchange", f);
     return () => window.removeEventListener("hashchange", f);
   }, []);
+  if (operaciones) return <TerminalOperaciones />;
   if (registro) return <RegistroApp />;
   return (
     <>
