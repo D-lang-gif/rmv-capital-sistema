@@ -50,7 +50,7 @@ def test_comandos_fijos():
 
 
 def test_pwa_actualizada():
-    assert 'const VERSION = "rmv-pwa-v3";' in SW
+    assert 'const VERSION = "rmv-pwa-v4";' in SW
 
 
 def test_comandos_de_dinero():
@@ -58,7 +58,7 @@ def test_comandos_de_dinero():
     for c in ["transferir", "enviar", "pagos", "envios", "payout-estado", "retiro-token", "cobrar",
               "interbancaria", "spei", "spei-ordenes", "portal", "cuentas", "movimientos", "pasarela"]:
         assert f'case "{c}"' in LIB2, c
-    for ruta in ["/api/admin/libro/transferir", "/api/payout", "/api/payout/estado/", "/api/admin/retiros/cobrar",
+    for ruta in ["/api/libro/transferir", "/api/payout", "/api/payout/estado/", "/api/admin/retiros/cobrar",
                  "/api/spei/config", "/api/conexiones", "/api/spei/ordenes", "/api/cuentas", "/api/transacciones"]:
         assert ruta in LIB2, ruta
     assert "SPEI interbancario: pendiente de conectar proveedor (STP)" in LIB2
@@ -67,17 +67,22 @@ def test_comandos_de_dinero():
     assert "admin-enlaces-dinero" in ADMIN
 
 
-def test_transferencia_admin_en_servidor():
-    RS = (RAIZ / "servidor_termux/registro_seguro.py").read_text(encoding="utf-8")
-    assert '"/api/admin/libro/transferir"' in RS
-    bloque = RS[RS.index("RMV_ADMIN_TRANSFERENCIA_INTERNA"):RS.index('endpoint="rs_version"')]
-    assert "@solo_admin" in bloque
-    assert "idempotencia" in bloque and "Saldo disponible insuficiente" in bloque
-    assert "libro_transferencia_interna_admin" in bloque
-
-
 def test_instalador_preflight_y_hook_duplicado():
     INS = (RAIZ / "servidor_termux/instalar_lanzamiento.py").read_text(encoding="utf-8")
     assert "RMV_OPTIONS_PREFLIGHT" in INS
     assert "make_default_options_response" in INS
     assert "RMV_CEP_MULTICLABE_HOOK" in INS
+
+
+def test_rutas_del_telefono():
+    LIB3 = (RAIZ / "src/lib/banca/terminal-operaciones.ts").read_text(encoding="utf-8")
+    for c in ["saldo", "cuenta-maestra", "libro-cuenta", "libro-movimientos", "afiliado-envios", "afiliado-pagos",
+              "estado-cuenta", "timbrado-retiro", "spei-orden", "envio-externo", "swift"]:
+        assert f'case "{c}"' in LIB3, c
+    for ruta in ["/api/saldo", "/api/cuenta-maestra", "/api/libro/cuenta", "/api/libro/movimientos", "/api/afiliado/envios",
+                 "/api/afiliado/pagos", "/api/bancomer/estado-cuenta", "/api/atm/retiro/timbrado", "/api/spei/orden",
+                 "/api/envio_externo", "/api/swift/enviar"]:
+        assert ruta in LIB3, ruta
+    assert "/api/admin/libro/transferir" not in LIB3
+    RS = (RAIZ / "servidor_termux/registro_seguro.py").read_text(encoding="utf-8")
+    assert "/api/admin/libro/transferir" not in RS
