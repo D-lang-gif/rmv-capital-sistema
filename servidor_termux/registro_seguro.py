@@ -47,6 +47,7 @@ from functools import wraps
 from pathlib import Path
 
 VERSION_REGISTRO = "1.0.0"
+VERSION_RMV = "3.2.0"  # versión de RMV Capital (portal, app y API)
 PORTAL = "https://d-lang-gif.github.io"
 ACCESO_SEG = 15 * 60
 REFRESH_SEG = 7 * 24 * 3600
@@ -1316,6 +1317,7 @@ def instalar_registro_seguro(app, token_requerido=None, **_kw):
             return opciones()
         tope = _transfer_max_diario_centavos()
         return jsonify({"status": "ok", "modulo": "registro_seguro", "version": VERSION_REGISTRO,
+                        "rmv_version": VERSION_RMV,
                         "libro": "interno RMV", "spei_externo": False,
                         "configuracion": {"RMV_TRANSFER_MAX_DIARIO": _pesos(tope) if tope else "sin límite"}})
 

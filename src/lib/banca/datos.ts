@@ -21,7 +21,7 @@ export const LEMA_BANCO = "RMV Capital";
 /** Firma visible en encabezado / pie de Banca. */
 export const FIRMA_BANCA = "Banca Soberana";
 export const FRASE_BANCA = "Soñar un futuro no es delito, es expresión en el mundo material.";
-export const VERSION_BANCO = "4.0";
+export const VERSION_BANCO = "3.2.0";
 
 /** Saldos del tablero (Dashboard). */
 export const SALDOS = {
