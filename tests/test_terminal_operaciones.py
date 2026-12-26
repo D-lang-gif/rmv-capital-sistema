@@ -50,7 +50,7 @@ def test_comandos_fijos():
 
 
 def test_pwa_actualizada():
-    assert 'const VERSION = "rmv-pwa-v6";' in SW
+    assert 'const VERSION = "rmv-pwa-v7";' in SW
 
 
 def test_comandos_de_dinero():
@@ -104,3 +104,12 @@ def test_instalador_servicio_vigia():
     V = (RAIZ / "servidor_termux/rmv-vigia-servicio.sh").read_text(encoding="utf-8")
     assert "sv restart rmv-flask" in V and "sv restart rmv-tunel" in V and "termux-wake-lock" in V
     assert "sleep 60" in V
+
+
+def test_version_320():
+    assert 'export const VERSION = "3.2.0";' in (RAIZ / "src/lib/nexus/config.ts").read_text(encoding="utf-8")
+    assert '"version": "3.2.0"' in (RAIZ / "public/manifest.webmanifest").read_text(encoding="utf-8")
+    assert 'const VERSION = "rmv-pwa-v7";' in SW
+    INS = (RAIZ / "servidor_termux/instalar_lanzamiento.py").read_text(encoding="utf-8")
+    assert "RMV_VERSION_320" in INS and "RMV_ENDURECIMIENTO_ANTES_DE_MAIN" in INS and "RMV_CADENA_HASHES" in INS
+    assert 'VERSION_RMV = "3.2.0"' in (RAIZ / "servidor_termux/registro_seguro.py").read_text(encoding="utf-8")

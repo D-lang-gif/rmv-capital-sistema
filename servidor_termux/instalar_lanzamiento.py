@@ -364,6 +364,86 @@ except Exception as e:
     avisos.append("No se pudo dejar el arranque automático: %s" % e)
 log("[7] vigía:" , "servicio rmv-vigia" if _servicio_vigia else "segundo plano")
 
+
+# 8b) RMV_VERSION_320: versión 3.2.0 en /api/health (solo la cadena de versión de health).
+s = APP.read_text(encoding="utf-8")
+original = s
+_mh = re.search(r"@app\.route\(\s*['\"]/api/health['\"][^\n]*\n(?:[^\n]*\n){0,12}?", s)
+if _mh:
+    _ini = _mh.start()
+    _sig = re.search(r"\n@app\.route|\ndef \w+\(", s[_mh.end():])
+    _fin = _mh.end() + (_sig.start() if _sig else len(s) - _mh.end())
+    _bloque = s[_ini:_fin]
+    _nuevo = re.sub(r"(['\"]version['\"]\s*:\s*['\"])3\.1\.0(['\"])", r"\g<1>3.2.0\g<2>", _bloque, count=1)
+    if _nuevo != _bloque:
+        s = s[:_ini] + _nuevo + s[_fin:]
+        log("[8b] /api/health: versión 3.1.0 -> 3.2.0")
+    elif re.search(r"['\"]version['\"]\s*:\s*['\"]3\.2\.0['\"]", _bloque):
+        log("[8b] /api/health ya dice 3.2.0")
+    else:
+        avisos.append("/api/health no tiene la versión 3.1.0 ni 3.2.0; no se tocó.")
+else:
+    avisos.append("No encontré /api/health en app.py; versión no cambiada.")
+
+# 8c) RMV_ENDURECIMIENTO_ANTES_DE_MAIN: el registro del blueprint banca_soberana_rmv y el bloque
+#     ENDURECIMIENTO v1 (_instalar_endpoints) deben quedar ANTES de if __name__ == "__main__".
+_guard = None
+for marca in ("\nif __name__ == '__main__':", '\nif __name__ == "__main__":'):
+    i = s.rfind(marca)
+    if i != -1:
+        _guard = i + 1
+        break
+if _guard is not None:
+    _despues = s[_guard:]
+    _lineas = _despues.splitlines(keepends=True)
+    # el bloque del guard llega hasta el final del archivo o hasta código de nivel superior posterior;
+    # se considera "después" todo lo que esté tras la última línea indentada del guard.
+    _fin_guard = len(_lineas)
+    _visto_cuerpo = False
+    for _k, _l in enumerate(_lineas[1:], start=1):
+        if _l.strip() == "" or _l.startswith((" ", "\t")):
+            if _l.strip():
+                _visto_cuerpo = True
+            continue
+        if _visto_cuerpo or _k > 0:
+            _fin_guard = _k
+            break
+    _cola = "".join(_lineas[_fin_guard:])
+    if ("banca_soberana_rmv" in _cola) or ("_instalar_endpoints" in _cola) or ("ENDURECIMIENTO" in _cola):
+        _antes = s[:_guard]
+        s = _antes.rstrip("\n") + "\n\n" + _cola.strip("\n") + "\n\n" + "".join(_lineas[:_fin_guard]).lstrip("\n")
+        if not s.endswith("\n"):
+            s += "\n"
+        log("[8c] bloque banca_soberana_rmv / ENDURECIMIENTO movido antes de if __name__")
+    else:
+        log("[8c] banca_soberana_rmv / ENDURECIMIENTO ya está antes de if __name__ (o no existe)")
+else:
+    avisos.append("No encontré if __name__ en app.py; no se revisó el bloque ENDURECIMIENTO.")
+if s != original:
+    escribir(APP, s)
+    if not compila(APP):
+        restaurar_todo(); sys.exit(1)
+
+# 8d) RMV_CADENA_HASHES: asegurar la tabla cadena_hashes en rmv.db (CREATE TABLE IF NOT EXISTS).
+try:
+    import sqlite3 as _sq
+    _db = Path(os.environ.get("RMV_DB_PATH", str(H / "rmv_capital" / "db" / "rmv.db"))).expanduser()
+    if _db.is_file():
+        _cn = _sq.connect(str(_db), timeout=20)
+        _cn.execute("""CREATE TABLE IF NOT EXISTS cadena_hashes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            folio TEXT NOT NULL,
+            hash_previo TEXT,
+            hash_actual TEXT NOT NULL,
+            timestamp_utc TEXT)""")
+        _cn.commit()
+        _cn.close()
+        log("[8d] tabla cadena_hashes asegurada en", _db)
+    else:
+        avisos.append("No encontré la base %s; tabla cadena_hashes no revisada." % _db)
+except Exception as e:
+    avisos.append("No se pudo asegurar cadena_hashes: %s" % e)
+
 # 8) primer respaldo cifrado
 r = subprocess.run([sys.executable, str(BIN / "rmv-respaldo.py")], capture_output=True, text=True)
 log("[8]", (r.stdout or r.stderr).strip())

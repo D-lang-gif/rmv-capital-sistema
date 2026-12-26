@@ -2,6 +2,7 @@
   "id": "/rmv-capital-sistema/",
   "name": "RMV Capital · Banca Soberana",
   "short_name": "RMV Capital",
+  "version": "3.2.0",
   "description": "App de RMV Capital conectada únicamente al servidor de RMV.",
   "lang": "es-MX",
   "start_url": "/rmv-capital-sistema/",
