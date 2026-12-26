@@ -216,6 +216,51 @@ if s != original:
     if not compila(APP):
         restaurar_todo(); sys.exit(1)
 
+# 3d) revisión previa CORS (OPTIONS) sin token: el navegador del portal la manda antes de cada llamada con sesión.
+#     Sin esto, las rutas protegidas contestan 401 al OPTIONS y el navegador bloquea registros, retiros, CEP, etc.
+s = APP.read_text(encoding="utf-8")
+original = s
+if "RMV_OPTIONS_PREFLIGHT" not in s:
+    PREFLIGHT = """
+
+# RMV_OPTIONS_PREFLIGHT: responde la revisión previa CORS (OPTIONS) antes de revisar el token.
+@app.before_request
+def _rmv_options_preflight():
+    from flask import request as _rmv_req
+    if _rmv_req.method == "OPTIONS":
+        return app.make_default_options_response()
+    return None
+"""
+    m = re.search(r"^app\s*=\s*Flask\([^\n]*\)\s*$", s, re.M)
+    if m:
+        s = s[:m.end()] + PREFLIGHT + s[m.end():]
+        log("[3d] respuesta a OPTIONS sin token: se agregará después de crear app")
+    else:
+        avisos.append("No encontré 'app = Flask(' en app.py; OPTIONS sin token no agregado.")
+else:
+    log("[3d] respuesta a OPTIONS sin token ya estaba")
+
+# 3e) quitar el enganche duplicado de cep_multiclabe (registraba cep_list_m dos veces)
+HOOK_CEP_DOBLE = ("# RMV_CEP_MULTICLABE_HOOK\nfrom cep_multiclabe import registrar_rutas_cep_multiclabe\n"
+                  "registrar_rutas_cep_multiclabe(app, token_requerido, DB_PATH, AES_KEY, HMAC_KEY)\n")
+if HOOK_CEP_DOBLE in s and "# RMV_CEP_MULTICLABE\n" in s:
+    s = s.replace(HOOK_CEP_DOBLE, "", 1)
+    log("[3e] enganche duplicado RMV_CEP_MULTICLABE_HOOK quitado")
+else:
+    # mismo enganche repetido con la misma marca: se deja solo el primero
+    _bloque_cep = re.compile(r"\n# RMV_CEP_MULTICLABE\ntry:\n(?:[^\n]*\n)*?except Exception as _e:\n[^\n]*\n")
+    _rep = list(_bloque_cep.finditer(s))
+    if len(_rep) > 1:
+        for _m in reversed(_rep[1:]):
+            s = s[:_m.start()] + "\n" + s[_m.end():]
+        log("[3e] enganche repetido de cep_multiclabe quitado (%d repetidos)" % (len(_rep) - 1))
+    else:
+        log("[3e] cep_multiclabe enganchado una sola vez")
+if s != original:
+    escribir(APP, s)
+    if not compila(APP):
+        restaurar_todo(); sys.exit(1)
+
 # 4) parche probado de cep_multiclabe.py (idempotente)
 cep = API / "cep_multiclabe.py"
 if cep.exists():

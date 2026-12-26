@@ -50,4 +50,34 @@ def test_comandos_fijos():
 
 
 def test_pwa_actualizada():
-    assert 'const VERSION = "rmv-pwa-v2";' in SW
+    assert 'const VERSION = "rmv-pwa-v3";' in SW
+
+
+def test_comandos_de_dinero():
+    LIB2 = (RAIZ / "src/lib/banca/terminal-operaciones.ts").read_text(encoding="utf-8")
+    for c in ["transferir", "enviar", "pagos", "envios", "payout-estado", "retiro-token", "cobrar",
+              "interbancaria", "spei", "spei-ordenes", "portal", "cuentas", "movimientos", "pasarela"]:
+        assert f'case "{c}"' in LIB2, c
+    for ruta in ["/api/admin/libro/transferir", "/api/payout", "/api/payout/estado/", "/api/admin/retiros/cobrar",
+                 "/api/spei/config", "/api/conexiones", "/api/spei/ordenes", "/api/cuentas", "/api/transacciones"]:
+        assert ruta in LIB2, ruta
+    assert "SPEI interbancario: pendiente de conectar proveedor (STP)" in LIB2
+    for seccion in ["Administración", "Dinero interno", "Retiros con token", "Interbancario"]:
+        assert seccion in LIB2, seccion
+    assert "admin-enlaces-dinero" in ADMIN
+
+
+def test_transferencia_admin_en_servidor():
+    RS = (RAIZ / "servidor_termux/registro_seguro.py").read_text(encoding="utf-8")
+    assert '"/api/admin/libro/transferir"' in RS
+    bloque = RS[RS.index("RMV_ADMIN_TRANSFERENCIA_INTERNA"):RS.index('endpoint="rs_version"')]
+    assert "@solo_admin" in bloque
+    assert "idempotencia" in bloque and "Saldo disponible insuficiente" in bloque
+    assert "libro_transferencia_interna_admin" in bloque
+
+
+def test_instalador_preflight_y_hook_duplicado():
+    INS = (RAIZ / "servidor_termux/instalar_lanzamiento.py").read_text(encoding="utf-8")
+    assert "RMV_OPTIONS_PREFLIGHT" in INS
+    assert "make_default_options_response" in INS
+    assert "RMV_CEP_MULTICLABE_HOOK" in INS

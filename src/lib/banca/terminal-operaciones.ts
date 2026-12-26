@@ -137,30 +137,56 @@ export type Resultado = {
   sesionInvalida?: boolean;
 };
 
-export const AYUDA: [string, string][] = [
-  ["ayuda", "muestra esta lista"],
-  ["estado", "salud del servidor y versiones de registro y retiros"],
-  ["registros [estado]", "registros de usuarios (por defecto: pendientes)"],
-  ["aprobar <folio|usuario>", "aprueba un registro pendiente (pide confirmación)"],
-  ["rechazar <folio|usuario> [motivo]", "rechaza un registro (pide confirmación)"],
-  ["retiros [estado]", "retiros en efectivo RMV (todos, o filtrados por estado)"],
-  ["autorizar <folio>", "autoriza un retiro pendiente (pide confirmación)"],
-  ["rechazar-retiro <folio> [motivo]", "rechaza un retiro (pide confirmación)"],
-  ["abono <usuario> <monto> [concepto]", "abono interno RMV a un usuario aprobado (pide confirmación)"],
-  ["cep", "comprobantes CEP internos"],
-  ["multiclabe", "cuentas multiclabe CEP"],
-  ["payout", "pagos (payout) registrados"],
-  ["proveedores", "proveedores de payout"],
-  ["limpiar", "limpia la pantalla"],
-  ["salir", "cierra la sesión de administrador"],
+export const AYUDA: [string, [string, string][]][] = [
+  ["General", [
+    ["ayuda", "muestra esta lista"],
+    ["estado", "salud del servidor y versiones de registro y retiros"],
+    ["portal", "enlaces a las secciones de la banca (SPEI, pagos, pasarela, retiros, afiliados)"],
+    ["limpiar", "limpia la pantalla"],
+    ["salir", "cierra la sesión de administrador"],
+  ]],
+  ["Administración", [
+    ["registros [estado]", "registros de usuarios (por defecto: pendientes)"],
+    ["aprobar <folio|usuario>", "aprueba un registro pendiente (pide confirmación)"],
+    ["rechazar <folio|usuario> [motivo]", "rechaza un registro (pide confirmación)"],
+    ["auditoria", "bitácora de auditoría del registro seguro"],
+    ["cep", "comprobantes CEP internos"],
+    ["multiclabe", "cuentas multiclabe CEP"],
+  ]],
+  ["Dinero interno (libro RMV)", [
+    ["abono <usuario> <monto> [concepto]", "abono interno RMV a un usuario aprobado (pide confirmación)"],
+    ["transferir <origen> <destino> <monto> [concepto]", "transferencia interna RMV entre dos usuarios aprobados (pide confirmación)"],
+    ["cuentas", "cuentas del libro del servidor"],
+    ["movimientos [n]", "últimos movimientos del libro del servidor"],
+  ]],
+  ["Envíos y pagos", [
+    ["payout | pagos | envios", "pagos (payout) registrados"],
+    ["proveedores", "proveedores de payout y si están disponibles"],
+    ["payout-estado <folio>", "estado de un payout PAY-…"],
+    ["enviar <clabe18> <monto> [nombre] [concepto]", "envía un payout por el proveedor configurado (pide confirmación; no envía si no hay proveedor)"],
+    ["pasarela", "operaciones y estadísticas de la pasarela"],
+  ]],
+  ["Retiros con token", [
+    ["retiros [estado]", "retiros en efectivo RMV (todos, o filtrados por estado)"],
+    ["retiro-token", "retiros autorizados que esperan cobro con código y PIN"],
+    ["autorizar <folio>", "autoriza un retiro pendiente (pide confirmación)"],
+    ["rechazar-retiro <folio> [motivo]", "rechaza un retiro (pide confirmación)"],
+    ["cobrar <codigo10> <pin4>", "cobra en punto RMV un retiro autorizado (pide confirmación)"],
+  ]],
+  ["Interbancario", [
+    ["interbancaria | spei", "estado real de SPEI interbancario y órdenes SPEI de salida"],
+    ["spei-ordenes", "órdenes SPEI de salida registradas"],
+  ]],
 ];
 
 export function lineasAyuda(): Linea[] {
-  return [
-    L("Comandos disponibles (cada uno llama solo a una ruta fija de la API de RMV):", "titulo"),
-    ...AYUDA.flatMap(([c, d]) => [L("  " + c, "ok"), L("      " + d, "tenue")]),
-    L("Flechas ↑ ↓: historial de comandos. Los comandos con dinero o cambios piden confirmación si/no.", "tenue"),
-  ];
+  const out: Linea[] = [L("Comandos disponibles (cada uno llama solo a una ruta fija de la API de RMV):", "titulo")];
+  for (const [seccion, cmds] of AYUDA) {
+    out.push(L("── " + seccion + " ──", "titulo"));
+    for (const [c, d] of cmds) out.push(L("  " + c, "ok"), L("      " + d, "tenue"));
+  }
+  out.push(L("Flechas ↑ ↓: historial de comandos. Los comandos con dinero o cambios piden confirmación si/no.", "tenue"));
+  return out;
 }
 
 /** Separa la línea en palabras respetando comillas. */
@@ -217,6 +243,10 @@ async function get(token: string, ruta: string, titulo: string): Promise<Resulta
 }
 
 const MONTO = /^\$?\s*(\d{1,9})(?:[.,](\d{1,2}))?$/;
+function nuevaIdem(): string {
+  try { return "term-" + crypto.randomUUID(); } catch { return "term-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10); }
+}
+
 function montoTexto(t: string): string | null {
   const m = MONTO.exec(t.trim());
   if (!m) return null;
@@ -315,6 +345,151 @@ export async function ejecutarComando(linea: string, ses: SesionTerminal): Promi
           ejecutar: async () => revisar401(await llamarApi("/api/admin/libro/abono", { method: "POST", body: JSON.stringify({ usuario, monto, concepto }) }, token), "POST /api/admin/libro/abono"),
         },
       };
+    }
+    case "portal":
+      return { lineas: [
+        L("Secciones del portal (abre el enlace):", "titulo"),
+        L("  SPEI / interbancario:      #/banca/spei", "ok"),
+        L("  Pagos:                     #/banca/pagos", "ok"),
+        L("  Pasarela y conciliación:   #/banca/pasarela", "ok"),
+        L("  Comprobantes RMV:          #/banca/comprobantes", "ok"),
+        L("  Afiliados · envíos:        #/afiliado/envios", "ok"),
+        L("  Afiliados · pagos:         #/afiliado/pagos", "ok"),
+        L("  Registro y administrador:  #/registro", "ok"),
+        L("  Mi cuenta y retiros (usuario): #/registro/entrar", "ok"),
+      ] };
+
+    case "cuentas": return get(token, "/api/cuentas", "GET /api/cuentas");
+    case "movimientos": {
+      const n = Math.max(1, Math.min(200, parseInt(args[0] || "20", 10) || 20));
+      return get(token, "/api/transacciones?limite=" + n, "GET /api/transacciones");
+    }
+    case "pagos": case "envios": case "payout": {
+      if (cmd === "payout" && args[0] && /^PAY-/i.test(args[0])) {
+        return get(token, "/api/payout/estado/" + encodeURIComponent(args[0].toUpperCase()), "GET /api/payout/estado");
+      }
+      return get(token, "/api/payout/listar", "GET /api/payout/listar");
+    }
+    case "payout-estado": {
+      if (!args[0]) return uso("payout-estado <folio PAY-…>");
+      return get(token, "/api/payout/estado/" + encodeURIComponent(args[0].toUpperCase()), "GET /api/payout/estado");
+    }
+    case "pasarela": {
+      const a = await get(token, "/api/pasarela/stats", "GET /api/pasarela/stats");
+      if (a.sesionInvalida) return a;
+      const b = await get(token, "/api/pasarela/operaciones", "GET /api/pasarela/operaciones");
+      return { lineas: [...a.lineas, ...b.lineas], sesionInvalida: b.sesionInvalida };
+    }
+    case "enviar": {
+      if (args.length < 2) return uso("enviar <clabe18> <monto> [nombre] [concepto]");
+      const clabe = args[0].replace(/\D/g, "");
+      if (clabe.length !== 18) return { lineas: [L("La CLABE debe tener 18 dígitos.", "aviso")] };
+      const monto = montoTexto(args[1]);
+      if (!monto) return { lineas: [L("Monto no válido. Ejemplo: enviar 012345678901234567 150.00 Juan", "aviso")] };
+      const nombre = args[2] || "";
+      const concepto = args.slice(3).join(" ") || "Payout RMV";
+      const pr = await llamarApi("/api/payout/proveedores", {}, token);
+      if (pr.status === 401) return revisar401(pr, "GET /api/payout/proveedores");
+      const disp = esObjeto(pr.datos) ? Object.entries(pr.datos).filter(([, v]) => v === true || (esObjeto(v) && (v.disponible === true || v.configurado === true))).map(([k]) => k) : [];
+      if (!pr.ok || disp.length === 0) {
+        return { lineas: [
+          ...mostrarRespuesta("GET /api/payout/proveedores", pr),
+          L("No hay proveedor de payout disponible: no se envió nada.", "error"),
+        ] };
+      }
+      return {
+        lineas: [
+          L(`Vas a ENVIAR un payout de $${monto} MXN a la CLABE ••••${clabe.slice(-4)}${nombre ? ` (${nombre})` : ""} · concepto: ${concepto}.`, "aviso"),
+          L(`Proveedores disponibles: ${disp.join(", ")}. El resultado lo decide el proveedor; aquí se mostrará tal cual.`, "tenue"),
+          L("¿Confirmas? (si/no)", "aviso"),
+        ],
+        pendiente: {
+          descripcion: `enviar ${monto}`,
+          ejecutar: async () => revisar401(await llamarApi("/api/payout", { method: "POST", body: JSON.stringify({ clabe, monto, nombre, concepto }) }, token), "POST /api/payout"),
+        },
+      };
+    }
+    case "transferir": {
+      if (args.length < 3) return uso("transferir <origen> <destino> <monto> [concepto]");
+      const origen = args[0].toLowerCase();
+      const destino = args[1].toLowerCase();
+      const monto = montoTexto(args[2]);
+      if (!monto) return { lineas: [L("Monto no válido. Ejemplo: transferir ana luis 150.00", "aviso")] };
+      if (origen === destino) return { lineas: [L("El origen y el destino son el mismo usuario.", "aviso")] };
+      const concepto = args.slice(3).join(" ") || "Transferencia interna RMV (administrador)";
+      const idem = nuevaIdem();
+      return {
+        lineas: [
+          L(`Vas a TRANSFERIR $${monto} MXN del libro interno RMV: de "${origen}" a "${destino}" · concepto: ${concepto}.`, "aviso"),
+          L("Movimiento interno entre usuarios RMV. No sale a SPEI ni a ningún banco.", "tenue"),
+          L("¿Confirmas? (si/no)", "aviso"),
+        ],
+        pendiente: {
+          descripcion: `transferir ${origen} ${destino} ${monto}`,
+          ejecutar: async () => {
+            const r = await llamarApi("/api/admin/libro/transferir", { method: "POST", body: JSON.stringify({ origen, destino, monto, concepto, idempotencia: idem }) }, token);
+            const res = revisar401(r, "POST /api/admin/libro/transferir");
+            if (r.status === 404 || r.status === 405) {
+              const msg = esObjeto(r.datos) && typeof r.datos.error === "string" ? r.datos.error : "";
+              if (!/cuenta/i.test(msg)) res.lineas.push(L("El servidor todavía no tiene la transferencia interna de administrador. Hay que instalar la actualización del servidor en Termux.", "aviso"));
+            }
+            return res;
+          },
+        },
+      };
+    }
+    case "retiro-token": {
+      const r = await llamarApi("/api/admin/retiros?estado=autorizado", {}, token);
+      const res = revisar401(r, "GET /api/admin/retiros?estado=autorizado");
+      res.lineas.unshift(
+        L("Retiros con token: el usuario pide el retiro, el administrador lo autoriza y el usuario revela en su app", "titulo"),
+        L("un código de 10 dígitos y un PIN de 4 dígitos. En el punto RMV se capturan con: cobrar <codigo> <pin>", "titulo"),
+      );
+      return res;
+    }
+    case "cobrar": {
+      if (args.length < 2) return uso("cobrar <codigo10> <pin4>");
+      const codigo = args[0].replace(/\D/g, "");
+      const pin = args[1].replace(/\D/g, "");
+      if (codigo.length !== 10 || pin.length !== 4) return { lineas: [L("El código debe tener 10 dígitos y el PIN 4 dígitos.", "aviso")] };
+      return {
+        lineas: [
+          L(`Vas a COBRAR un retiro con el código ••••••${codigo.slice(-4)} y su PIN.`, "aviso"),
+          L("Si el código y el PIN son correctos, el retiro queda cobrado y se descuenta del libro interno. Entrega el efectivo solo después de ver el monto que responda el servidor.", "tenue"),
+          L("¿Confirmas? (si/no)", "aviso"),
+        ],
+        pendiente: {
+          descripcion: "cobrar retiro",
+          ejecutar: async () => revisar401(await llamarApi("/api/admin/retiros/cobrar", { method: "POST", body: JSON.stringify({ codigo, pin }) }, token), "POST /api/admin/retiros/cobrar"),
+        },
+      };
+    }
+    case "spei-ordenes": return get(token, "/api/spei/ordenes", "GET /api/spei/ordenes");
+    case "interbancaria": case "interbancarias": case "spei": {
+      const lineas: Linea[] = [];
+      const cfg = await llamarApi("/api/spei/config", {}, token);
+      if (cfg.status === 401) return revisar401(cfg, "GET /api/spei/config");
+      const cx = await llamarApi("/api/conexiones", {}, token);
+      if (cx.status === 401) return revisar401(cx, "GET /api/conexiones");
+      const d = esObjeto(cfg.datos) ? cfg.datos : {};
+      const provs = esObjeto(cx.datos) && esObjeto(cx.datos.proveedores) ? cx.datos.proveedores : {};
+      const stpRaw = Object.entries(provs).find(([k]) => k.toLowerCase() === "stp");
+      const stpV = stpRaw ? stpRaw[1] : undefined;
+      const stp = stpV === true || (esObjeto(stpV) && stpV.configurado === true);
+      const proveedorOk = d.proveedor_url_configurada === true;
+      if (cfg.ok) lineas.push(...mostrarRespuesta("GET /api/spei/config", cfg));
+      if (cx.ok) lineas.push(...mostrarRespuesta("GET /api/conexiones", cx));
+      if (!cfg.ok && !cx.ok) lineas.push(...mostrarRespuesta("GET /api/spei/config", cfg));
+      if (stp || proveedorOk) {
+        lineas.push(L(`SPEI interbancario: proveedor configurado (modo ${String(d.modo ?? "—")}, envío automático ${d.auto_execute === true ? "sí" : "no"}).`, "ok"));
+      } else {
+        lineas.push(L("SPEI interbancario: pendiente de conectar proveedor (STP)", "aviso"));
+      }
+      const ord = await llamarApi("/api/spei/ordenes", {}, token);
+      if (ord.status === 401) return revisar401(ord, "GET /api/spei/ordenes");
+      lineas.push(...mostrarRespuesta("GET /api/spei/ordenes", ord));
+      lineas.push(L("Esta terminal no simula transferencias interbancarias ni genera folios o CEP.", "tenue"));
+      return { lineas };
     }
     default:
       return { lineas: [L(`Comando no reconocido: "${cmd}". Escribe "ayuda" para ver la lista.`, "error")] };

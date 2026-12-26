@@ -24,7 +24,7 @@ const COLOR: Record<Tono, string> = {
   entrada: "text-[#ffffff]",
 };
 
-const RAPIDOS = ["ayuda", "estado", "registros", "retiros", "cep", "multiclabe", "payout", "proveedores", "limpiar", "salir"];
+const RAPIDOS = ["ayuda", "estado", "registros", "transferir", "payout", "enviar", "proveedores", "retiros", "retiro-token", "cobrar", "interbancaria", "spei", "portal", "cep", "limpiar", "salir"];
 
 function bienvenida(ses: SesionTerminal): Linea[] {
   return [
