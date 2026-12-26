@@ -326,3 +326,84 @@ def test_respaldo_y_restauracion(tmp_path, monkeypatch):
     assert restauradas
     assert sqlite3.connect(restauradas[0]).execute("SELECT x FROM t").fetchone()[0] == 42
     assert sqlite3.connect(db / "rmv.db").execute("SELECT x FROM t").fetchone()[0] == 42
+
+
+def _aprobar_todo(c):
+    lista = c.get("/api/admin/registros?estado=pendiente", headers=admin()).get_json()
+    for f in [x["folio"] for x in lista["registros"]]:
+        assert c.post("/api/admin/registros", json={"folio": f, "accion": "aprobar"}, headers=admin()).status_code == 200
+
+
+def test_transferencia_interna_admin(entorno):
+    app, c, tmp = entorno
+    alta_completa(c, "ana")
+    alta_completa(c, "beto")
+    _aprobar_todo(c)
+    ruta = "/api/admin/libro/transferir"
+    d = {"origen": "ana", "destino": "beto", "monto": "30.00", "idempotencia": "adm-0001"}
+    assert c.post(ruta, json=d).status_code == 401
+    assert c.post(ruta, json=d, headers=afiliado()).status_code == 403
+    assert c.post("/api/admin/libro/abono", json={"usuario": "ana", "monto": "100.00"}, headers=admin()).status_code == 200
+    r = c.post(ruta, json=d, headers=admin())
+    assert r.status_code == 201, r.get_json()
+    j = r.get_json()
+    assert j["origen"]["saldo"] == "70.00" and j["destino"]["saldo"] == "30.00"
+    assert j["folio"].startswith("INT-")
+    # idempotencia: misma llave y mismos datos → mismo folio, sin mover otra vez
+    r2 = c.post(ruta, json=d, headers=admin()).get_json()
+    assert r2["repetido"] is True and r2["folio"] == j["folio"]
+    assert c.post(ruta, json=dict(d, monto="31.00"), headers=admin()).status_code == 409
+    # saldo insuficiente, misma cuenta, sin llave, destino inexistente
+    assert c.post(ruta, json=dict(d, monto="500.00", idempotencia="adm-0002"), headers=admin()).status_code == 409
+    assert c.post(ruta, json=dict(d, destino="ana", idempotencia="adm-0003"), headers=admin()).status_code == 400
+    assert c.post(ruta, json={k: v for k, v in d.items() if k != "idempotencia"}, headers=admin()).status_code == 400
+    assert c.post(ruta, json=dict(d, destino="nadie", idempotencia="adm-0004"), headers=admin()).status_code == 404
+    # doble asiento: la suma de saldos no cambia
+    db = next((tmp / "rmv_capital").rglob("*.db"), None) or next((tmp / "rmv_produccion").rglob("*.db"))
+    cn = sqlite3.connect(db)
+    total = cn.execute("SELECT SUM(saldo_centavos) FROM libro_cuentas").fetchone()[0]
+    movs = cn.execute("SELECT COUNT(*) FROM libro_movs WHERE tipo='TRANSFERENCIA_INTERNA_RMV'").fetchone()[0]
+    aud = cn.execute("SELECT COUNT(*) FROM auditoria WHERE evento='libro_transferencia_interna_admin'").fetchone()[0] \
+        if "evento" in [x[1] for x in cn.execute("PRAGMA table_info(auditoria)")] else None
+    cn.close()
+    assert total == 10000
+    assert movs == 1
+    if aud is not None:
+        assert aud == 1
+
+
+def test_instalador_preflight_y_cep_duplicado(tmp_path):
+    import subprocess
+    home = tmp_path
+    api = home / "rmv_capital" / "api"
+    api.mkdir(parents=True)
+    app_txt = (
+        "from flask import Flask\napp = Flask(__name__)\n\n"
+        "# RMV_CEP_MULTICLABE\ntry:\n    pass\nexcept Exception as _e:\n    pass\n\n"
+        "# RMV_CEP_MULTICLABE_HOOK\nfrom cep_multiclabe import registrar_rutas_cep_multiclabe\n"
+        "registrar_rutas_cep_multiclabe(app, token_requerido, DB_PATH, AES_KEY, HMAC_KEY)\n\n"
+        "if __name__ == '__main__':\n    pass\n"
+    )
+    (api / "app.py").write_text(app_txt, encoding="utf-8")
+    env = dict(os.environ, HOME=str(home))
+    for _ in range(2):
+        r = subprocess.run([sys.executable, str(SERV / "instalar_lanzamiento.py")], env=env, capture_output=True, text=True)
+        assert "INSTALACION_OK" in r.stdout, r.stdout + r.stderr
+    s = (api / "app.py").read_text(encoding="utf-8")
+    assert s.count("RMV_OPTIONS_PREFLIGHT:") == 1
+    assert s.index("app = Flask(__name__)") < s.index("RMV_OPTIONS_PREFLIGHT")
+    assert "RMV_CEP_MULTICLABE_HOOK" not in s
+    assert s.count("# RMV_CEP_MULTICLABE\n") == 1
+    # el bloque insertado responde OPTIONS sin token
+    app = flask.Flask("p")
+    ini = s.index("# RMV_OPTIONS_PREFLIGHT")
+    fin = s.index("return None", ini) + len("return None")
+    exec(s[ini:fin], {"app": app})
+
+    @app.route("/api/protegida")
+    def protegida():
+        return {"error": "token requerido"}, 401
+
+    cli = app.test_client()
+    assert cli.open("/api/protegida", method="OPTIONS").status_code == 200
+    assert cli.get("/api/protegida").status_code == 401

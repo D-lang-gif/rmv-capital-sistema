@@ -659,6 +659,11 @@ function Admin() {
       <a href="#/operaciones" className="flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#7cc4ff]/50 bg-black/30 font-mono text-sm text-[#7cc4ff] hover:bg-[#7cc4ff]/10" data-testid="admin-terminal-operaciones">
         ▸ Abrir Terminal de Operaciones
       </a>
+      <nav className="flex flex-wrap gap-2 text-xs" aria-label="Secciones de dinero" data-testid="admin-enlaces-dinero">
+        {[["#/banca/spei", "SPEI / interbancario"], ["#/banca/pagos", "Pagos"], ["#/banca/pasarela", "Pasarela y conciliación"], ["#/banca/comprobantes", "Comprobantes RMV"], ["#/afiliado/envios", "Afiliados · envíos"], ["#/afiliado/pagos", "Afiliados · pagos"], ["#/registro/entrar", "Mi cuenta y retiros"]].map(([h, n]) => (
+          <a key={h} href={h} className="rounded-lg border border-white/15 px-3 py-1.5 text-fg-muted hover:border-[#00d4aa]/60 hover:text-[#00d4aa]">{n}</a>
+        ))}
+      </nav>
       <h2 className="text-lg font-bold">Aprobación de registros</h2>
       <button type="button" className={borde} onClick={cargar}>Actualizar registros</button>
       {aviso ? <p className="text-xs text-[#e0b15c]" role="status">{aviso}</p> : null}

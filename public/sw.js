@@ -2,7 +2,7 @@
  * Solo guarda en caché archivos estáticos del propio portal (HTML, JS, CSS, íconos, manifest).
  * NUNCA guarda respuestas de la API ni de otros dominios: todo lo que viene del servidor
  * de RMV (relé https://rmv-api.rmv-201258.workers.dev) siempre va directo a la red. */
-const VERSION = "rmv-pwa-v2";
+const VERSION = "rmv-pwa-v3";
 const BASE = new URL(self.registration.scope).pathname;
 const BASICOS = [BASE, BASE + "index.html", BASE + "manifest.webmanifest", BASE + "favicon.svg",
   BASE + "iconos/icono-192.png", BASE + "iconos/icono-512.png", BASE + "iconos/apple-touch-icon.png"];
