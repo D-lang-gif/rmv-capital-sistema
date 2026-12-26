@@ -290,10 +290,53 @@ for nombre, modo in (("rmv-vigia.sh", 0o755), ("rmv-respaldo.py", 0o755), ("rmv-
         escribir(dst, txt, modo)
 log("[5] vigía, respaldo y restauración en", BIN)
 
+# 5b) RMV_VIGIA_SERVICIO: servicio runit rmv-vigia que vigila la API local y el túnel público cada 60 s.
+SERVICIO = BIN / "rmv-vigia-servicio.sh"
+_txt_serv = (AQUI / "rmv-vigia-servicio.sh").read_text(encoding="utf-8")
+if not SERVICIO.exists() or SERVICIO.read_text(encoding="utf-8") != _txt_serv:
+    escribir(SERVICIO, _txt_serv, 0o755)
+PREFIX_TX = Path(os.environ.get("PREFIX") or "/data/data/com.termux/files/usr")
+SVDIR = PREFIX_TX / "var" / "service"
+if SVDIR.is_dir() and shutil.which("sv"):
+    sd = SVDIR / "rmv-vigia"
+    (sd / "log").mkdir(parents=True, exist_ok=True)
+    run = sd / "run"
+    run_txt = ("#!" + str(PREFIX_TX / "bin" / "sh") + "\n"
+               "exec 2>&1\n"
+               "command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock\n"
+               'exec bash "$HOME/rmv_capital/bin/rmv-vigia-servicio.sh"\n')
+    if not run.exists() or run.read_text(encoding="utf-8") != run_txt:
+        run.write_text(run_txt, encoding="utf-8")
+    os.chmod(run, 0o755)
+    logrun = sd / "log" / "run"
+    if not logrun.exists():
+        logrun.write_text('#!' + str(PREFIX_TX / 'bin' / 'sh') + '\nexec svlogd -tt "$HOME/rmv_capital/logs/sv-rmv-vigia"\n', encoding='utf-8')
+        os.chmod(logrun, 0o755)
+    (H / "rmv_capital" / "logs" / "sv-rmv-vigia").mkdir(parents=True, exist_ok=True)
+    # habilitar al arrancar termux-services: quitar "down" y enlazar en el directorio de arranque
+    for nombre in ("rmv-flask", "rmv-tunel", "rmv-vigia"):
+        d = SVDIR / nombre
+        if not d.is_dir():
+            avisos.append("No existe el servicio %s en %s" % (nombre, SVDIR))
+            continue
+        if (d / "down").exists():
+            (d / "down").unlink()
+        if shutil.which("sv-enable"):
+            subprocess.run(["sv-enable", nombre], check=False)
+    log("[5b] servicio rmv-vigia instalado; rmv-flask, rmv-tunel y rmv-vigia habilitados")
+else:
+    avisos.append("No encontré termux-services (sv); instala: pkg install termux-services")
+
 # comprobación final de compilación
 for p in (APP, mod, modr, cep):
     if p.exists() and not compila(p):
         restaurar_todo(); sys.exit(1)
+
+# 5c) arrancar el servicio vigía
+if shutil.which("sv") and (SVDIR / "rmv-vigia" / "run").exists():
+    subprocess.run(["sv", "up", "rmv-vigia"], check=False)
+    subprocess.run(["sv", "restart", "rmv-vigia"], check=False)
+    log("[5c] rmv-vigia arriba")
 
 # 6) reinicio de Flask
 if shutil.which("sv"):
@@ -302,19 +345,24 @@ if shutil.which("sv"):
 else:
     avisos.append("No hay 'sv'; reinicia rmv-flask a mano.")
 
-# 7) arrancar vigía (si ya corre, el propio script sale)
-subprocess.Popen(["bash", str(BIN / "rmv-vigia.sh")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                 stdin=subprocess.DEVNULL, start_new_session=True)
+# 7) vigía: si el servicio runit rmv-vigia quedó instalado, él se encarga (y detiene al vigía viejo
+# en segundo plano para no duplicar reinicios). Si no hay termux-services, se usa el vigía viejo.
+_servicio_vigia = (SVDIR / "rmv-vigia" / "run").exists()
+if not _servicio_vigia:
+    subprocess.Popen(["bash", str(BIN / "rmv-vigia.sh")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     stdin=subprocess.DEVNULL, start_new_session=True)
 boot = H / ".termux" / "boot"
 try:
     boot.mkdir(parents=True, exist_ok=True)
     b = boot / "rmv-vigia-lanzamiento.sh"
+    _vigia_boot = ("sv up rmv-vigia\n" if _servicio_vigia
+                   else "bash \"$HOME/rmv_capital/bin/rmv-vigia.sh\"\n")
     b.write_text("#!/data/data/com.termux/files/usr/bin/bash\nsleep 25\ncommand -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock\n"
-                 "sv up rmv-flask\nsv up rmv-tunel\nbash \"$HOME/rmv_capital/bin/rmv-vigia.sh\"\n", encoding="utf-8")
+                 "sv up rmv-flask\nsv up rmv-tunel\n" + _vigia_boot, encoding="utf-8")
     os.chmod(b, 0o755)
 except Exception as e:
     avisos.append("No se pudo dejar el arranque automático: %s" % e)
-log("[7] vigía iniciado")
+log("[7] vigía:" , "servicio rmv-vigia" if _servicio_vigia else "segundo plano")
 
 # 8) primer respaldo cifrado
 r = subprocess.run([sys.executable, str(BIN / "rmv-respaldo.py")], capture_output=True, text=True)

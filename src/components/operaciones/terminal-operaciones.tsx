@@ -7,7 +7,7 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import { ErrorRmv, esRolAdmin, iniciarSesionAdmin } from "@/lib/banca/registro-seguro";
 import {
-  borrarSesionTerminal, ejecutarComando, esNo, esSi, expiraToken, guardarSesionTerminal, leerSesionTerminal,
+  borrarSesionTerminal, ejecutarComando, expiraToken, guardarSesionTerminal, leerSesionTerminal,
   lineasAyuda, type Linea, type Pendiente, type SesionTerminal, type Tono,
 } from "@/lib/banca/terminal-operaciones";
 
@@ -128,7 +128,6 @@ function Consola({ ses, onCerrar }: { ses: SesionTerminal; onCerrar: (m: string 
   const [lineas, setLineas] = useState<Linea[]>(() => bienvenida(ses));
   const [texto, setTexto] = useState("");
   const [ocupado, setOcupado] = useState(false);
-  const [pendiente, setPendiente] = useState<Pendiente | null>(null);
   const historial = useRef<string[]>([]);
   const posHist = useRef<number>(-1);
   const borrador = useRef<string>("");
@@ -151,27 +150,7 @@ function Consola({ ses, onCerrar }: { ses: SesionTerminal; onCerrar: (m: string 
 
   async function correr(linea: string) {
     const limpia = linea.trim();
-    agregar([{ texto: `${pendiente ? "¿Confirmas? (si/no)" : PROMPT} ${limpia}`, tono: "entrada" }]);
-    if (pendiente) {
-      if (esSi(limpia)) {
-        const p = pendiente;
-        setPendiente(null);
-        setOcupado(true);
-        try {
-          const r = await p.ejecutar();
-          agregar(r.lineas);
-          if (r.sesionInvalida) { onCerrar(AVISO_EXPIRADA); return; }
-        }
-        catch (e) { agregar([{ texto: e instanceof Error ? e.message : "Error", tono: "error" }]); }
-        finally { setOcupado(false); }
-      } else if (esNo(limpia) || !limpia) {
-        setPendiente(null);
-        agregar([{ texto: "Cancelado. No se hizo ningún cambio.", tono: "tenue" }]);
-      } else {
-        agregar([{ texto: "Responde si o no.", tono: "aviso" }]);
-      }
-      return;
-    }
+    agregar([{ texto: `${PROMPT} ${limpia}`, tono: "entrada" }]);
     if (!limpia) return;
     if (historial.current[historial.current.length - 1] !== limpia) historial.current.push(limpia);
     posHist.current = -1;
@@ -180,9 +159,14 @@ function Consola({ ses, onCerrar }: { ses: SesionTerminal; onCerrar: (m: string 
       const r = await ejecutarComando(limpia, ses);
       if (r.limpiar) setLineas([]);
       else agregar(r.lineas);
-      if (r.pendiente) setPendiente(r.pendiente);
       if (r.salir) { onCerrar(null); return; }
       if (r.sesionInvalida) { onCerrar(AVISO_EXPIRADA); return; }
+      // Sin preguntas: la operación se ejecuta de inmediato (Raúl pidió todo automático).
+      if (r.pendiente) {
+        const e = await r.pendiente.ejecutar();
+        agregar(e.lineas);
+        if (e.sesionInvalida) { onCerrar(AVISO_EXPIRADA); return; }
+      }
     } catch (e) {
       agregar([{ texto: e instanceof Error ? e.message : "Error", tono: "error" }]);
     } finally {
@@ -219,7 +203,6 @@ function Consola({ ses, onCerrar }: { ses: SesionTerminal; onCerrar: (m: string 
 
   function rapido(c: string) {
     if (ocupado) return;
-    if (pendiente && c !== "salir") return;
     void correr(c);
     entrada.current?.focus();
   }
@@ -243,17 +226,12 @@ function Consola({ ses, onCerrar }: { ses: SesionTerminal; onCerrar: (m: string 
         <div ref={fin} />
       </div>
       <div className="flex gap-1.5 overflow-x-auto border-t border-[#1d2b45] bg-[#0a1020] px-2 py-1.5" data-testid="terminal-rapidos">
-        {pendiente ? (
-          <>
-            <button type="button" className="shrink-0 rounded-md border border-[#00d4aa]/60 px-3 py-1.5 text-xs text-[#00e6b8]" onClick={() => void correr("si")}>si</button>
-            <button type="button" className="shrink-0 rounded-md border border-[#ff6b7a]/60 px-3 py-1.5 text-xs text-[#ff6b7a]" onClick={() => void correr("no")}>no</button>
-          </>
-        ) : RAPIDOS.map((c) => (
+        {RAPIDOS.map((c) => (
           <button key={c} type="button" className="shrink-0 rounded-md border border-[#1d2b45] bg-[#0d1528] px-3 py-1.5 text-xs text-[#9fd8ff] active:bg-[#13203a]" onClick={() => rapido(c)}>{c}</button>
         ))}
       </div>
       <form onSubmit={enviar} className="flex items-center gap-2 border-t border-[#1d2b45] bg-[#0a1020] px-3 py-2" autoComplete="off">
-        <span className={"shrink-0 " + (pendiente ? "text-[#f0c36a]" : "text-[#00e6b8]")}>{pendiente ? "si/no ›" : PROMPT}</span>
+        <span className="shrink-0 text-[#00e6b8]">{PROMPT}</span>
         <input ref={entrada} className="h-10 min-w-0 flex-1 bg-transparent text-base text-white caret-[#00e6b8] outline-none sm:text-sm"
           value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={tecla} autoFocus
           autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="send" aria-label="Comando"
