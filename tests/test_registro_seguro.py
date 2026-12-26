@@ -410,3 +410,35 @@ def test_instalador_preflight_y_cep_duplicado(tmp_path):
     cli = app.test_client()
     assert cli.open("/api/protegida", method="OPTIONS").status_code == 200
     assert cli.get("/api/protegida").status_code == 401
+
+
+def test_transferencia_admin_sin_limite_y_configurable(entorno, monkeypatch):
+    app, c, tmp = entorno
+    alta_completa(c, "ana")
+    alta_completa(c, "beto")
+    _aprobar_todo(c)
+    ruta = "/api/admin/libro/transferir"
+    monkeypatch.delenv("RMV_TRANSFER_MAX_DIARIO", raising=False)
+    assert c.post("/api/admin/libro/abono", json={"usuario": "ana", "monto": "60000.00"}, headers=admin()).status_code == 200
+    r = c.post(ruta, json={"origen": "ana", "destino": "beto", "monto": "55000.00", "idempotencia": "adm-grande-1"}, headers=admin())
+    assert r.status_code == 201, r.get_json()
+    assert c.get("/api/registro/version").get_json()["configuracion"]["RMV_TRANSFER_MAX_DIARIO"] == "sin límite"
+    monkeypatch.setenv("RMV_TRANSFER_MAX_DIARIO", "1000")
+    r = c.post(ruta, json={"origen": "ana", "destino": "beto", "monto": "1500.00", "idempotencia": "adm-tope-1"}, headers=admin())
+    assert r.status_code == 409
+    assert c.get("/api/registro/version").get_json()["configuracion"]["RMV_TRANSFER_MAX_DIARIO"] == "1000.00"
+
+
+def test_transferencia_admin_no_exige_aprobado(entorno):
+    app, c, tmp = entorno
+    alta_completa(c, "ana")
+    alta_completa(c, "beto")
+    _aprobar_todo(c)
+    assert c.post("/api/admin/libro/abono", json={"usuario": "ana", "monto": "100.00"}, headers=admin()).status_code == 200
+    db = next((tmp / "rmv_capital").rglob("*.db"), None) or next((tmp / "rmv_produccion").rglob("*.db"))
+    cn = sqlite3.connect(db)
+    cn.execute("UPDATE registros SET estado='pendiente' WHERE usuario='beto'")
+    cn.commit()
+    cn.close()
+    r = c.post("/api/admin/libro/transferir", json={"origen": "ana", "destino": "beto", "monto": "10.00", "idempotencia": "adm-noaprob-1"}, headers=admin())
+    assert r.status_code == 201, r.get_json()

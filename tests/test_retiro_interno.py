@@ -49,7 +49,8 @@ def entorno(tmp_path, monkeypatch):
     monkeypatch.setenv("RMV_PROD", str(tmp_path / "rmv_produccion"))
     monkeypatch.setenv("RMV_RETIRO_SIN_HILO", "1")
     for v in ("RMV_REGISTRO_DB", "RMV_REGISTRO_KEYS", "RMV_RETIRO_MAX_CENTAVOS", "RMV_RETIRO_DIA_CENTAVOS",
-              "RMV_RETIRO_VIGENCIA_SEG"):
+              "RMV_RETIRO_VIGENCIA_SEG", "RMV_RETIRO_PENDIENTE_SEG", "RMV_RETIRO_MAX_POR_RETIRO", "RMV_RETIRO_MAX_DIARIO",
+              "RMV_RETIRO_VIGENCIA_MIN", "RMV_RETIRO_CADUCIDAD_H", "RMV_RETIRO_INTENTOS_PIN"):
         monkeypatch.delenv(v, raising=False)
     app = flask.Flask(__name__)
     RS.instalar_registro_seguro(app, token_requerido)
@@ -148,8 +149,10 @@ def test_version_y_no_store(entorno):
     app, c, _ = entorno
     r = c.get("/api/retiros/version", headers=H())
     j = r.get_json()
-    assert r.status_code == 200 and j["modulo"] == "retiro_interno" and j["cajeros_bancarios"] is False
-    assert "No funciona en cajeros bancarios" in j["aviso"]
+    assert r.status_code == 200 and j["modulo"] == "retiro_interno"
+    assert "cajeros_bancarios" not in j and "aviso" not in j
+    assert j["configuracion"]["RMV_RETIRO_MAX_POR_RETIRO"] == "sin límite"
+    assert j["configuracion"]["RMV_RETIRO_INTENTOS_PIN"] == "sin bloqueo"
     assert r.headers["Cache-Control"] == "no-store"
 
 
@@ -255,7 +258,7 @@ def test_revelar_una_sola_vez_con_totp_y_cobro(entorno):
     codigo, pin = j["codigo_retiro"], j["pin"]
     assert len(codigo) == 10 and codigo.isdigit() and len(pin) == 4 and pin.isdigit()
     assert r.headers["Cache-Control"] == "no-store"
-    assert "No funciona en cajeros bancarios" in j["aviso"]
+    assert "aviso" not in j
     # segunda vez ya no
     r2 = c.post("/api/retiros/%s/revelar" % folio, headers=H(h), json={"codigo": totp_fresco(tmp, "ana", s)})
     assert r2.status_code == 409 and r2.get_json()["codigo_ya_mostrado"]
@@ -300,7 +303,8 @@ def test_no_se_guarda_codigo_ni_pin_en_claro(entorno):
     assert fila["codigo_idx"] == "" and fila["codigo_hash"] == ""
 
 
-def test_bloqueo_tras_tres_intentos(entorno):
+def test_bloqueo_tras_tres_intentos(entorno, monkeypatch):
+    monkeypatch.setenv("RMV_RETIRO_INTENTOS_PIN", "3")
     app, c, tmp = entorno
     s, h, folio = preparar(c, tmp)
     codigo, pin = autorizar_y_revelar(c, h, s, folio, tmp)
@@ -371,3 +375,45 @@ def test_solicitudes_simultaneas_no_sobregiran(entorno):
 def test_formato_cobro(entorno):
     app, c, tmp = entorno
     assert c.post("/api/admin/retiros/cobrar", headers=H(admin()), json={"codigo": "123", "pin": "1"}).status_code == 400
+
+
+def test_sin_configuracion_no_hay_limites_ni_bloqueo(entorno):
+    app, c, tmp = entorno
+    s = usuario_aprobado(c, "ana", saldo="20000.00")
+    h = sesion(c, "ana", s)
+    # montos grandes: antes el servidor imponía 5,000 por retiro y 10,000 por día
+    assert solicitar(c, h, 900000, "idem-sin-lim-0001").status_code == 201
+    lista = c.get("/api/retiros", headers=H(h)).get_json()
+    assert lista["limites"]["maximo_retiro"] == "sin límite" and lista["limites"]["maximo_dia"] == "sin límite"
+    folio = lista["retiros"][0]["folio"]
+    assert c.post("/api/admin/retiros", headers=H(admin()), json={"folio": folio, "accion": "autorizar"}).status_code == 200
+    r = c.post("/api/retiros/%s/revelar" % folio, headers=H(h), json={"codigo": totp_fresco(tmp, "ana", s)})
+    assert r.status_code == 200, r.get_json()
+    j = r.get_json()
+    assert j["expira"] is None and j["vigencia_min"] is None
+    malo = "0000" if j["pin"] != "0000" else "1111"
+    for _ in range(5):
+        assert c.post("/api/admin/retiros/cobrar", headers=H(admin()), json={"codigo": j["codigo_retiro"], "pin": malo}).status_code == 401
+    assert c.post("/api/admin/retiros/cobrar", headers=H(admin()), json={"codigo": j["codigo_retiro"], "pin": j["pin"]}).status_code == 200
+
+
+def test_limites_configurados_en_pesos(entorno, monkeypatch):
+    monkeypatch.setenv("RMV_RETIRO_MAX_POR_RETIRO", "200.00")
+    monkeypatch.setenv("RMV_RETIRO_MAX_DIARIO", "300")
+    monkeypatch.setenv("RMV_RETIRO_VIGENCIA_MIN", "0")
+    app, c, tmp = entorno
+    s = usuario_aprobado(c, "ana")
+    h = sesion(c, "ana", s)
+    assert solicitar(c, h, 20001, "idem-cfg-000001").status_code == 409
+    assert solicitar(c, h, 20000, "idem-cfg-000002").status_code == 201
+    assert solicitar(c, h, 10001, "idem-cfg-000003").status_code == 409
+    cfg = c.get("/api/retiros/version").get_json()["configuracion"]
+    assert cfg["RMV_RETIRO_MAX_POR_RETIRO"] == "200.00" and cfg["RMV_RETIRO_VIGENCIA_MIN"] == "sin vencimiento"
+
+
+def test_lee_env_produccion(entorno, tmp_path):
+    prod = tmp_path / "rmv_produccion"
+    prod.mkdir(exist_ok=True)
+    (prod / ".env.produccion").write_text("RMV_RETIRO_MAX_POR_RETIRO=150\nRMV_RETIRO_INTENTOS_PIN=4\n", encoding="utf-8")
+    cfg = RI.limites_config()
+    assert cfg["max_retiro_centavos"] == 15000 and cfg["intentos_pin"] == 4

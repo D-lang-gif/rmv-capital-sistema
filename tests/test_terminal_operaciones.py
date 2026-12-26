@@ -50,7 +50,7 @@ def test_comandos_fijos():
 
 
 def test_pwa_actualizada():
-    assert 'const VERSION = "rmv-pwa-v5";' in SW
+    assert 'const VERSION = "rmv-pwa-v6";' in SW
 
 
 def test_comandos_de_dinero():
@@ -61,7 +61,9 @@ def test_comandos_de_dinero():
     for ruta in ["/api/libro/transferir", "/api/payout", "/api/payout/estado/", "/api/admin/retiros/cobrar",
                  "/api/spei/config", "/api/conexiones", "/api/spei/ordenes", "/api/cuentas", "/api/transacciones"]:
         assert ruta in LIB2, ruta
-    assert "SPEI interbancario: pendiente de conectar proveedor (STP)" in LIB2
+    assert "pendiente de conectar proveedor" not in LIB2
+    assert "no se envió nada" not in LIB2
+    assert "No funciona en cajeros" not in LIB2
     for seccion in ["Administración", "Dinero interno", "Retiros con token", "Interbancario"]:
         assert seccion in LIB2, seccion
     assert "admin-enlaces-dinero" in ADMIN

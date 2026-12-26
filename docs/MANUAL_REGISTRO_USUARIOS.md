@@ -45,7 +45,6 @@ Pestaña **Entrar**: usuario + contraseña + código de 6 dígitos. Recibe una s
 
 ## Retiro en efectivo RMV (código de retiro interno)
 
-> **Se cobra en un punto RMV. No funciona en cajeros bancarios.** Estos códigos son internos de RMV: no son códigos de cajero RED, Prosa ni multirred, ni datos bancarios oficiales.
 
 ### Usuario aprobado
 
@@ -67,7 +66,16 @@ En la pestaña **Administrador**, sección **Retiros en efectivo RMV**:
 
 ### Reglas y protecciones
 
-- Límites configurables en el servidor: `RMV_RETIRO_MAX_CENTAVOS` (máximo por retiro, por defecto 500000 = $5,000.00), `RMV_RETIRO_DIA_CENTAVOS` (máximo por día, por defecto 1000000 = $10,000.00), `RMV_RETIRO_VIGENCIA_SEG` (vigencia del código, por defecto 1800 = 30 min) y `RMV_RETIRO_PENDIENTE_SEG` (una solicitud sin revisar caduca a las 72 h).
+- Los límites y vigencias los decide la configuración del servidor en `.env.produccion` (o `.env`). Si la variable no está, está vacía o vale 0, no hay límite, no hay vencimiento o no hay bloqueo:
+  - `RMV_RETIRO_MAX_POR_RETIRO`: máximo por retiro, en pesos MXN.
+  - `RMV_RETIRO_MAX_DIARIO`: máximo por usuario por día, en pesos MXN.
+  - `RMV_RETIRO_VIGENCIA_MIN`: minutos de vigencia del código.
+  - `RMV_RETIRO_CADUCIDAD_H`: horas para que caduque una solicitud sin revisar.
+  - `RMV_RETIRO_INTENTOS_PIN`: intentos de PIN incorrecto antes de bloquear el código.
+  - `RMV_TRANSFER_MAX_DIARIO`: máximo diario de transferencias internas por cuenta de origen, en pesos MXN.
+  - Los nombres anteriores `RMV_RETIRO_MAX_CENTAVOS`, `RMV_RETIRO_DIA_CENTAVOS`, `RMV_RETIRO_VIGENCIA_SEG` y `RMV_RETIRO_PENDIENTE_SEG` solo se usan si el nombre nuevo no está definido.
+- La transferencia de administrador solo comprueba integridad: monto positivo, saldo suficiente en el origen, cuentas existentes, idempotencia y bitácora encadenada.
+- `/api/retiros/version` y `/api/registro/version` muestran la configuración efectiva.
 - Toda solicitud lleva `Idempotency-Key`: reintentar no duplica la retención.
 - Reserva, autorización, cobro y liberación se hacen en transacciones `BEGIN IMMEDIATE`; dos cobros simultáneos del mismo código solo cobran una vez.
 - Los códigos caducados liberan la retención al consultar o con una limpieza periódica.
