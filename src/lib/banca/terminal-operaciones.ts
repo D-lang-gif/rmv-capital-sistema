@@ -151,6 +151,7 @@ export const AYUDA: [string, [string, string][]][] = [
     ["rechazar <folio|usuario> [motivo]", "rechaza un registro"],
     ["auditoria", "bitácora de auditoría del registro seguro"],
     ["cep", "comprobantes CEP internos"],
+    ["voucher <folio>", "integridad del XML del voucher (solo lectura, ElementTree)"],
     ["multiclabe", "cuentas multiclabe CEP"],
   ]],
   ["Dinero interno (libro RMV)", [
@@ -307,6 +308,15 @@ export async function ejecutarComando(linea: string, ses: SesionTerminal): Promi
       return get(token, "/api/admin/retiros" + (estado && estado !== "todos" ? "?estado=" + encodeURIComponent(estado) : ""), "GET /api/admin/retiros");
     }
     case "cep": return get(token, "/api/cep/comprobantes", "GET /api/cep/comprobantes");
+    case "voucher": case "verificar-voucher": {
+      if (!args[0]) return uso("voucher <folio>");
+      const folio = args[0];
+      const r = await llamarApi("/api/voucher/verificar/" + encodeURIComponent(folio), {}, token);
+      if (r.status === 404 && !(esObjeto(r.datos) && r.datos.error === "folio no encontrado")) {
+        return get(token, "/api/voucher/" + encodeURIComponent(folio), "GET /api/voucher/" + folio);
+      }
+      return revisar401(r, "GET /api/voucher/verificar/" + folio);
+    }
     case "multiclabe": return get(token, "/api/cep/multiclabe", "GET /api/cep/multiclabe");
     case "payout": return get(token, "/api/payout/listar", "GET /api/payout/listar");
     case "proveedores": return get(token, "/api/payout/proveedores", "GET /api/payout/proveedores");

@@ -38,11 +38,11 @@ def test_sesion_solo_sessionstorage():
 
 def test_comandos_fijos():
     for c in ["ayuda", "estado", "registros", "aprobar", "rechazar", "retiros", "autorizar",
-              "rechazar-retiro", "cep", "multiclabe", "payout", "proveedores", "limpiar", "salir"]:
+              "rechazar-retiro", "cep", "voucher", "multiclabe", "payout", "proveedores", "limpiar", "salir"]:
         assert f'case "{c}"' in LIB, c
     for ruta in ["/api/health", "/api/registro/version", "/api/retiros/version", "/api/admin/registros",
                  "/api/admin/retiros", "/api/admin/libro/abono", "/api/cep/comprobantes", "/api/cep/multiclabe",
-                 "/api/payout/listar", "/api/payout/proveedores"]:
+                 "/api/payout/listar", "/api/payout/proveedores", "/api/voucher/verificar/"]:
         assert ruta in LIB, ruta
     assert "¿Confirmas?" not in LIB
     # No hay ejecución de comandos del sistema ni rutas libres
@@ -74,6 +74,8 @@ def test_instalador_preflight_y_hook_duplicado():
     assert "RMV_OPTIONS_PREFLIGHT" in INS
     assert "make_default_options_response" in INS
     assert "RMV_CEP_MULTICLABE_HOOK" in INS
+    assert "RMV_VERIFICAR_VOUCHER" in INS
+    assert "verificar_voucher.py" in INS
 
 
 def test_rutas_del_telefono():
