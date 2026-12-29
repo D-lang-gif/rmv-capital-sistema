@@ -216,6 +216,55 @@ if s != original:
     if not compila(APP):
         restaurar_todo(); sys.exit(1)
 
+# 3c2) verificación de integridad del XML de voucher (solo lectura, ElementTree)
+modv = API / "verificar_voucher.py"
+nuevov = (AQUI / "verificar_voucher.py").read_text(encoding="utf-8")
+if not modv.exists() or modv.read_text(encoding="utf-8") != nuevov:
+    escribir(modv, nuevov)
+    if not compila(modv):
+        restaurar_todo(); sys.exit(1)
+    log("[3c2] verificar_voucher.py instalado")
+else:
+    log("[3c2] verificar_voucher.py ya estaba al día")
+
+s = APP.read_text(encoding="utf-8")
+original = s
+HOOK_VOUCHER = '''
+# RMV_VERIFICAR_VOUCHER
+try:
+    import sys as _vv_sys
+    _vv_sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from verificar_voucher import instalar_verificar_voucher
+    instalar_verificar_voucher(
+        app,
+        globals().get("token_requerido"),
+        decrypt=globals().get("decrypt"),
+        get_db=globals().get("get_db"),
+    )
+    print("OK verificar voucher enganchado")
+except Exception as _e:
+    print("WARN verificar voucher no enganchado:", _e)
+
+'''
+if "RMV_VERIFICAR_VOUCHER" not in s:
+    m = None
+    for marca in ("\nif __name__ == '__main__':", '\nif __name__ == "__main__":'):
+        i = s.rfind(marca)
+        if i != -1:
+            m = i + 1
+            break
+    if m is None:
+        log("No encuentro el final de app.py (if __name__ ...). No se cambió app.py.")
+        restaurar_todo(); sys.exit(1)
+    s = s[:m] + HOOK_VOUCHER + s[m:]
+    log("[3c2] enganche de verificación de voucher: se agregará antes del arranque")
+else:
+    log("[3c2] enganche de verificación de voucher ya estaba")
+if s != original:
+    escribir(APP, s)
+    if not compila(APP):
+        restaurar_todo(); sys.exit(1)
+
 # 3d) revisión previa CORS (OPTIONS) sin token: el navegador del portal la manda antes de cada llamada con sesión.
 #     Sin esto, las rutas protegidas contestan 401 al OPTIONS y el navegador bloquea registros, retiros, CEP, etc.
 s = APP.read_text(encoding="utf-8")
@@ -328,7 +377,7 @@ else:
     avisos.append("No encontré termux-services (sv); instala: pkg install termux-services")
 
 # comprobación final de compilación
-for p in (APP, mod, modr, cep):
+for p in (APP, mod, modr, cep, API / "verificar_voucher.py"):
     if p.exists() and not compila(p):
         restaurar_todo(); sys.exit(1)
 

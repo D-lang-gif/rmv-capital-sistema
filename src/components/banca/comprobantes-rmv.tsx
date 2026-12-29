@@ -144,7 +144,7 @@ export function ComprobantesRmv() {
         </Card>
 
         <Card>
-          <Titulo icon={<FileText />} sub="Ruta /api/voucher/…">
+          <Titulo icon={<FileText />} sub="Ruta /api/voucher/… · integridad ElementTree, solo lectura">
             Voucher
           </Titulo>
           <form onSubmit={(e) => void verVoucher(e)} className="flex flex-col gap-3">
@@ -170,9 +170,52 @@ export function ComprobantesRmv() {
               <p>
                 Integridad del XML:{" "}
                 <span className={voucher.integridad_ok ? "text-success" : "text-warning"}>
-                  {voucher.integridad_ok ? "Coincide con la firma guardada" : "No coincide o no hay XML"}
+                  {voucher.resultado || (voucher.integridad_ok ? "INTEGRIDAD VERIFICADA" : "No coincide o no hay XML")}
                 </span>
               </p>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs" data-testid="voucher-integridad">
+                <dt className="text-fg-muted">Hash almacenado</dt>
+                <dd className="break-all font-mono">{voucher.sha256_xml_almacenado || "—"}</dd>
+                <dt className="text-fg-muted">SHA-256 bytes crudos</dt>
+                <dd className="break-all font-mono">
+                  {voucher.sha256_xml_bytes_crudos || "—"}
+                  {voucher.bytes_crudos_coinciden != null
+                    ? voucher.bytes_crudos_coinciden
+                      ? " · coincide"
+                      : " · no coincide"
+                    : ""}
+                </dd>
+                <dt className="text-fg-muted">SHA-256 ElementTree</dt>
+                <dd className="break-all font-mono">
+                  {voucher.sha256_xml_elementtree || voucher.sha256_xml_recalculado || "—"}
+                  {voucher.elementtree_coincide != null
+                    ? voucher.elementtree_coincide
+                      ? " · coincide"
+                      : " · no coincide"
+                    : voucher.sha256_xml_recalculado && voucher.sha256_xml_almacenado
+                      ? voucher.sha256_xml_recalculado === voucher.sha256_xml_almacenado
+                        ? " · coincide"
+                        : " · no coincide"
+                      : ""}
+                </dd>
+                <dt className="text-fg-muted">Parseo ElementTree</dt>
+                <dd>
+                  {voucher.xml_parseado_elementtree == null
+                    ? "—"
+                    : voucher.xml_parseado_elementtree
+                      ? "válido"
+                      : "no parseable"}
+                </dd>
+                <dt className="text-fg-muted">Coincide</dt>
+                <dd>{voucher.integridad_ok ? "sí" : "no"}</dd>
+              </dl>
+              {voucher.verificado && voucher.verificado.length > 0 ? (
+                <p className="text-xs text-fg-muted">Verificado: {voucher.verificado.join("; ")}</p>
+              ) : null}
+              {voucher.no_verificado && voucher.no_verificado.length > 0 ? (
+                <p className="text-xs text-fg-muted">Esta comprobación no cubre: {voucher.no_verificado.join("; ")}</p>
+              ) : null}
+              {voucher.error ? <p className="text-xs text-warning">{voucher.error}</p> : null}
               {voucher.firma_digital ? (
                 <p className="truncate font-mono text-xs text-fg-subtle">Firma: {voucher.firma_digital}</p>
               ) : null}

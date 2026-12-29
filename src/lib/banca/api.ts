@@ -332,11 +332,22 @@ export type ComprobanteVerificacion = {
   error?: string;
 };
 export type VoucherApi = {
+  ok?: boolean;
   folio: string;
   timestamp_utc: string | null;
   sha256_xml_almacenado: string | null;
   sha256_xml_recalculado: string | null;
+  sha256_xml_bytes_crudos?: string | null;
+  sha256_xml_elementtree?: string | null;
+  bytes_crudos_coinciden?: boolean;
+  xml_parseado_elementtree?: boolean;
+  elementtree_coincide?: boolean;
   integridad_ok: boolean;
+  resultado?: string;
+  solo_lectura?: boolean;
+  verificado?: string[];
+  no_verificado?: string[];
+  error?: string | null;
   voucher_xml_descifrado: string | null;
   firma_digital: string | null;
 };
@@ -398,6 +409,8 @@ export const api = {
   verificarComprobante: (clave: string) =>
     pedir<ComprobanteVerificacion>(`/api/comprobante/verificar/${encodeURIComponent(clave)}`),
   voucher: (folio: string) => pedir<VoucherApi>(`/api/voucher/${encodeURIComponent(folio)}`),
+  verificarVoucher: (folio: string) =>
+    pedir<VoucherApi>(`/api/voucher/verificar/${encodeURIComponent(folio)}`),
   speiOrdenes: () => pedirLista<SpeiOrden>("/api/spei/ordenes", ["ordenes"]),
   /** Crea una orden SPEI de salida (queda en ORDEN_PENDIENTE; no se paga sola). */
   speiOrden: (
