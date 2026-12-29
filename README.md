@@ -149,6 +149,28 @@ npm run preview      # abre http://127.0.0.1:8099/rmv-capital-sistema/
 
 Las versiones de las librerías están fijas en `package.json`.
 
+## Conekta (cobros al libro RMV)
+
+Cada cargo pagado en Conekta se acredita solo en el libro SQLite del teléfono. Mientras la cuenta de Conekta sigue en alta, usa las llaves de **prueba**; cuando Conekta active producción, cambia las mismas variables a las llaves live.
+
+1. En Termux, pega otra vez el instalador de `servidor_termux/COMANDO_TERMUX.txt` (el mismo `curl` de siempre). Eso deja `conekta_pagos.py` en `~/rmv_capital/api/` y, si no existe, crea `~/rmv_capital/config_conekta.py` vacío.
+2. Abre `~/rmv_capital/config_conekta.py` y rellena:
+   - `CONEKTA_PRIVATE_KEY` — llave privada (test o live).
+   - `CONEKTA_PUBLIC_KEY` — llave pública (opcional).
+   - `CONEKTA_WEBHOOK_PUBLIC_KEY` — PEM de la llave RSA del webhook. Se obtiene una vez con la llave privada:
+     `curl -u "$CONEKTA_PRIVATE_KEY:" -H "Accept: application/vnd.conekta-v2.3.0+json" -H "Content-Type: application/json" -d '{"active":true}' https://api.conekta.io/webhook_keys`
+   - `CONEKTA_MODO` — `test` o `live`.
+   También valen las variables de entorno con esos mismos nombres. No subas ese archivo a git.
+3. En el panel de Conekta registra este webhook (eventos `order.paid`, `charge.paid`, reembolsos y contracargos):
+   `https://rmv-api.rmv-201258.workers.dev/api/conekta/webhook`
+4. Reinicia Flask: `sv restart rmv-flask`.
+5. Para crear un cobro ligado a una cuenta RMV:
+   `python3 ~/rmv_capital/api/crear_pago_conekta.py --cuenta RMV-MASTER-001 --centavos 15000 --metodo spei`
+   (`--metodo oxxo` o `--metodo tarjeta`). El campo `metadata.cuenta_rmv` viaja en la orden; si no viene, el abono cae en `RMV-MASTER-001`.
+6. Prueba: en el panel de Conekta envía un evento de prueba `order.paid`, o paga una orden de test. Un segundo envío del mismo cargo no vuelve a sumar. Un POST sin cabecera `DIGEST` válida responde 401.
+
+Los montos de Conekta vienen en centavos. El movimiento queda en `rmv.db` (`conekta_eventos`, `cuentas`, `transacciones`) y, si la cuenta existe en el libro interno, también en `registro_seguro.db`.
+
 ## Licencia
 
 Software propietario. © 2026 Raúl Muñoz Villa. Todos los derechos reservados.

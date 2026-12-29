@@ -5,6 +5,8 @@ privado/
 *.log
 master_keys*.json
 CREDENCIALES*.txt
+config_conekta.py
+**/config_conekta.py
 .env
 .env.*
 api/.venv/
