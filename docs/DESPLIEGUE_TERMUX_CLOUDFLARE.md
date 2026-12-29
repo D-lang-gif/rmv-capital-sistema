@@ -34,6 +34,7 @@ El bloque:
 6. Compila todo con `py_compile`; si algo falla, restaura los respaldos y no reinicia.
 7. Reinicia `rmv-flask`, arranca el vigía y hace el primer respaldo cifrado.
 8. Muestra la salud local y pública y `/api/registro/version`.
+9. Instala Conekta (`conekta_pagos.py`) y el webhook `POST /api/conekta/webhook`. Las llaves van en `~/rmv_capital/config_conekta.py`.
 
 Es idempotente: se puede pegar otra vez sin duplicar enganches.
 

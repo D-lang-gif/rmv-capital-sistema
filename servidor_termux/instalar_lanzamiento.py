@@ -265,6 +265,78 @@ if s != original:
     if not compila(APP):
         restaurar_todo(); sys.exit(1)
 
+# 3c3) Conekta: webhook, libro y helper de órdenes
+modc = API / "conekta_pagos.py"
+nuevoc = (AQUI / "conekta_pagos.py").read_text(encoding="utf-8")
+if not modc.exists() or modc.read_text(encoding="utf-8") != nuevoc:
+    escribir(modc, nuevoc)
+    if not compila(modc):
+        restaurar_todo(); sys.exit(1)
+    log("[3c3] conekta_pagos.py instalado")
+else:
+    log("[3c3] conekta_pagos.py ya estaba al día")
+
+helper_c = API / "crear_pago_conekta.py"
+if (AQUI / "crear_pago_conekta.py").is_file():
+    nuevoh = (AQUI / "crear_pago_conekta.py").read_text(encoding="utf-8")
+    if not helper_c.exists() or helper_c.read_text(encoding="utf-8") != nuevoh:
+        escribir(helper_c, nuevoh, 0o755)
+        if not compila(helper_c):
+            restaurar_todo(); sys.exit(1)
+        log("[3c3] crear_pago_conekta.py instalado")
+    else:
+        log("[3c3] crear_pago_conekta.py ya estaba al día")
+
+cfg_dst = H / "rmv_capital" / "config_conekta.py"
+cfg_ejemplo = AQUI / "config_conekta.example.py"
+if cfg_ejemplo.is_file() and not cfg_dst.exists():
+    cfg_dst.parent.mkdir(parents=True, exist_ok=True)
+    cfg_dst.write_text(cfg_ejemplo.read_text(encoding="utf-8"), encoding="utf-8")
+    os.chmod(cfg_dst, 0o600)
+    log("[3c3] plantilla config_conekta.py creada (sin llaves)")
+elif cfg_dst.exists():
+    log("[3c3] config_conekta.py ya existe; no se tocó")
+
+s = APP.read_text(encoding="utf-8")
+original = s
+HOOK_CONEKTA = '''
+# RMV_CONEKTA_PAGOS
+try:
+    import sys as _ck_sys
+    _ck_sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from conekta_pagos import instalar_conekta
+    instalar_conekta(
+        app,
+        globals().get("token_requerido"),
+        encrypt=globals().get("encrypt"),
+        decrypt=globals().get("decrypt"),
+        get_db=globals().get("get_db"),
+        firma_hmac=globals().get("firma_hmac"),
+    )
+    print("OK conekta enganchado")
+except Exception as _e:
+    print("WARN conekta no enganchado:", _e)
+
+'''
+if "RMV_CONEKTA_PAGOS" not in s:
+    m = None
+    for marca in ("\nif __name__ == '__main__':", '\nif __name__ == "__main__":'):
+        i = s.rfind(marca)
+        if i != -1:
+            m = i + 1
+            break
+    if m is None:
+        log("No encuentro el final de app.py (if __name__ ...). No se cambió app.py.")
+        restaurar_todo(); sys.exit(1)
+    s = s[:m] + HOOK_CONEKTA + s[m:]
+    log("[3c3] enganche de Conekta: se agregará antes del arranque")
+else:
+    log("[3c3] enganche de Conekta ya estaba")
+if s != original:
+    escribir(APP, s)
+    if not compila(APP):
+        restaurar_todo(); sys.exit(1)
+
 # 3d) revisión previa CORS (OPTIONS) sin token: el navegador del portal la manda antes de cada llamada con sesión.
 #     Sin esto, las rutas protegidas contestan 401 al OPTIONS y el navegador bloquea registros, retiros, CEP, etc.
 s = APP.read_text(encoding="utf-8")
@@ -377,7 +449,7 @@ else:
     avisos.append("No encontré termux-services (sv); instala: pkg install termux-services")
 
 # comprobación final de compilación
-for p in (APP, mod, modr, cep, API / "verificar_voucher.py"):
+for p in (APP, mod, modr, cep, API / "verificar_voucher.py", API / "conekta_pagos.py"):
     if p.exists() and not compila(p):
         restaurar_todo(); sys.exit(1)
 
