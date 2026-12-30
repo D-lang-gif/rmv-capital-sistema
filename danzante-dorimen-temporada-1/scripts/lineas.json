@@ -1,0 +1,246 @@
+{
+ "hook": [
+  "N",
+  "Unos ojos rojos vigilan la noche… y buscan el tambor roto."
+ ],
+ "p1": [
+  "N",
+  "La Muerte de Dorimen. El Danzante Legendario. Temporada uno."
+ ],
+ "p2": [
+  "N",
+  "En Luján, tierra de danzantes, al amanecer, los pueblos despiertan con el recuerdo de sus abuelos."
+ ],
+ "p3": [
+  "N",
+  "Allí, un viejo maestro puso en manos de un niño su tesoro más grande: un tambor."
+ ],
+ "p4": [
+  "M",
+  "Este tambor guarda la memoria de los que danzaron antes que tú. Cuídalo, hijo."
+ ],
+ "p5": [
+  "N",
+  "El niño no lo sabía todavía, pero ese tambor llevaba dentro la fe de todo un pueblo."
+ ],
+ "r1": [
+  "N",
+  "Pero un día, el tambor apareció roto."
+ ],
+ "r2": [
+  "N",
+  "Roto no significa muerto. Aunque la grieta doliera, el corazón del tambor seguía latiendo."
+ ],
+ "m1": [
+  "N",
+  "Entonces llegó la noche más triste. El viejo maestro partió, y el niño se quedó solo con su tambor roto y una pregunta en el pecho."
+ ],
+ "m2": [
+  "M",
+  "Cuando tengas miedo, hijo, no dejes de danzar."
+ ],
+ "m3": [
+  "O",
+  "¿Y si no puedo, maestro?"
+ ],
+ "m4": [
+  "N",
+  "Nadie respondió. Solo la lluvia… y, muy lejos, un canto oscuro."
+ ],
+ "c5a": [
+  "N",
+  "El niño cerró los ojos y recordó. Se puso las sonajas en los tobillos, levantó el penacho… y empezó a danzar."
+ ],
+ "c5b": [
+  "N",
+  "La prueba no era vencer a nadie. Era creer. Y con cada paso, una luz dorada despertó a su alrededor."
+ ],
+ "c5c": [
+  "O",
+  "¡Puedo hacerlo! ¡Bailo para recordar!"
+ ],
+ "c6a": [
+  "N",
+  "Pero la luz también llamó a la oscuridad. Desde las sombras llegó Dorimen, el Nagual de los ojos rojos, seguido de cuervos y jaguares negros."
+ ],
+ "c6b": [
+  "D",
+  "Tu tambor está roto, niño… y pronto tu pueblo olvidará su danza."
+ ],
+ "c6c": [
+  "N",
+  "El miedo quiso apagar la danza. Pero en el cielo apareció un guardián: el dragón verde, que protege a los que danzan con fe."
+ ],
+ "c7a": [
+  "N",
+  "En la ciudad, los danzantes se reunieron alrededor del círculo de listones, con sus sonajas y sus velas."
+ ],
+ "c7b": [
+  "A",
+  "No estás solo. Yo bailo contigo."
+ ],
+ "c7c": [
+  "N",
+  "El niño encontró una amiga. Y juntos entendieron que el corazón de la ciudad late cuando su gente danza unida."
+ ],
+ "c8a": [
+  "N",
+  "Aquella noche, en la azotea, la niña sintió miedo. El jaguar negro los observaba desde la oscuridad."
+ ],
+ "c8b": [
+  "A",
+  "¿Y si Dorimen regresa?"
+ ],
+ "c8c": [
+  "O",
+  "Entonces bailaremos juntos. Te lo prometo."
+ ],
+ "c8d": [
+  "N",
+  "Esa promesa fue más fuerte que el miedo."
+ ],
+ "c9a": [
+  "N",
+  "Llegó el momento final. Dorimen salió de la sombra con todos sus jaguares."
+ ],
+ "c9b": [
+  "D",
+  "¡Nadie puede con el Nagual!"
+ ],
+ "c9c": [
+  "N",
+  "El niño abrazó su tambor roto, pensó en su maestro, en su amiga y en su pueblo… y danzó con todo el corazón."
+ ],
+ "c9d": [
+  "N",
+  "El dragón guardián se unió a su danza. La luz dorada envolvió la plaza… y la oscuridad de Dorimen se deshizo como humo ante el amanecer."
+ ],
+ "c9e": [
+  "N",
+  "No venció la fuerza. Venció la danza, la tradición y la fe."
+ ],
+ "t2a": [
+  "N",
+  "El danzante legendario había despertado. Pero algo nuevo se movía en la oscuridad…"
+ ],
+ "t2b": [
+  "D",
+  "Esto… no ha terminado."
+ ],
+ "t2c": [
+  "N",
+  "Continuará en la Temporada dos: El Inicio."
+ ],
+ "fin": [
+  "N",
+  "Temporada uno completa. Sigue la historia del Danzante Legendario, comenta qué parte te gustó más y compártela con tu familia. ¡Que viva la danza!"
+ ],
+ "k_pro": [
+  "N",
+  "Prólogo. La herencia del tambor."
+ ],
+ "k_rot": [
+  "N",
+  "El tambor roto."
+ ],
+ "k_mae": [
+  "N",
+  "La partida del maestro."
+ ],
+ "k_c5": [
+  "N",
+  "Capítulo cinco. El Despertar y la Prueba."
+ ],
+ "k_c6": [
+  "N",
+  "Capítulo seis. El Canto del Nagual."
+ ],
+ "k_c7": [
+  "N",
+  "Capítulo siete. El Corazón de la Ciudad."
+ ],
+ "k_c8": [
+  "N",
+  "Capítulo ocho. El Corazón y la Promesa."
+ ],
+ "k_c9": [
+  "N",
+  "Capítulo nueve. La Muerte de Dorimen."
+ ],
+ "k_t2": [
+  "N",
+  "Resumen de la Temporada uno, y avance de la Temporada dos."
+ ],
+ "h1": [
+  "N",
+  "Un viejo maestro le entregó un tambor… y con él, un destino."
+ ],
+ "h2": [
+  "N",
+  "El tambor estaba roto… pero roto no significa muerto."
+ ],
+ "h3": [
+  "N",
+  "La noche en que el maestro partió, algo oscuro despertó."
+ ],
+ "h4": [
+  "N",
+  "Recuerda quién eres… baila para recordar."
+ ],
+ "h5": [
+  "D",
+  "Escucha, niño… este es el canto del Nagual."
+ ],
+ "h6": [
+  "N",
+  "Esta ciudad ahora tiene guardianes."
+ ],
+ "h7": [
+  "A",
+  "Tengo miedo…"
+ ],
+ "h8": [
+  "D",
+  "¡Nadie puede con el Nagual!"
+ ],
+ "h9": [
+  "N",
+  "Derrotó a la oscuridad… pero una nueva amenaza comienza."
+ ],
+ "z1": [
+  "N",
+  "Continúa… en El tambor roto."
+ ],
+ "z2": [
+  "N",
+  "Continúa… en La partida del maestro."
+ ],
+ "z3": [
+  "N",
+  "Continúa… en el capítulo cinco: El Despertar y la Prueba."
+ ],
+ "z4": [
+  "N",
+  "Continúa… en el capítulo seis: El Canto del Nagual."
+ ],
+ "z5": [
+  "N",
+  "Continúa… en el capítulo siete: El Corazón de la Ciudad."
+ ],
+ "z6": [
+  "N",
+  "Continúa… en el capítulo ocho: El Corazón y la Promesa."
+ ],
+ "z7": [
+  "N",
+  "Continúa… en el capítulo nueve: La Muerte de Dorimen."
+ ],
+ "z8": [
+  "N",
+  "Continúa… en el resumen de la Temporada uno."
+ ],
+ "z9": [
+  "N",
+  "Mira la Temporada uno completa, y espera la Temporada dos: El Inicio."
+ ]
+}
