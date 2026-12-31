@@ -3,10 +3,11 @@ import { ArrowLeftRight, CheckCircle2, Clock, FileCode2, FileUp, Inbox, KeyRound
 import { tokenApi } from "@/lib/banca/api";
 import { eliminarMultiClabe, listarComprobantesCep, listarMultiClabe, registrarMultiClabe, validarCepXml, type ComprobanteCep, type MultiClabeItem } from "@/lib/banca/cep";
 import { fmtFecha, fmtMXN } from "@/lib/banca/formato";
+import { curpValida, revisarRfc } from "@/lib/banca/rfc";
 import { popupAviso } from "@/lib/banca/popup";
 import { mensajeError } from "@/lib/banca/usuarios";
 import {
-  CONFIG_VACIA, INSTITUCIONES, armarOrden, clabeValida, conciliarConPasarela, enviarAStp, estadisticasStp, guardarConfig, guardarOrden,
+  CONFIG_VACIA, INSTITUCIONES, armarOrden, clabeValida, conciliarAutomatico, conciliarConPasarela, enviarAStp, estadisticasStp, guardarConfig, guardarOrden,
   importarAbonos, institucionDeClabe, leerConfig, listarAbonos, listarOrdenes, nuevaClaveRastreo, nuevaReferencia, parsearCsvAbonos,
   type AbonoStp, type ConfigStp, type OrdenStp,
 } from "@/lib/soberano/stp";
@@ -75,6 +76,12 @@ export function StpSpei() {
     const monto = Number(f.monto);
     if (!cfg.empresa || !cfg.cuentaOrdenante) { void popupAviso("STP", "Primero guarda empresa y CLABE ordenante en la configuración.", "warning"); return; }
     if (!clabeOk) { void popupAviso("STP", "La CLABE del beneficiario no es válida.", "warning"); return; }
+    const rfcB = f.rfcCurpBeneficiario.trim().toUpperCase();
+    const rfcOk = revisarRfc(rfcB);
+    if (!rfcOk.ok && !curpValida(rfcB)) {
+      void popupAviso("RFC del destinatario", rfcB.length === 18 ? "La CURP del beneficiario no es válida." : "Escribe el RFC del beneficiario (12 o 13 caracteres) o su CURP. " + rfcOk.motivo, "warning");
+      return;
+    }
     if (!f.nombreBeneficiario.trim() || !f.conceptoPago.trim() || !f.institucionContraparte || !(monto > 0)) {
       void popupAviso("STP", "Nombre, concepto, institución y un monto mayor a cero son obligatorios.", "warning"); return;
     }
@@ -108,6 +115,7 @@ export function StpSpei() {
     try {
       const { abonos: nuevos, errores } = parsearCsvAbonos(await file.text());
       const n = nuevos.length ? await importarAbonos(nuevos) : 0;
+      if (n) await correrAuto();
       void popupAviso("Abonos SPEI", `${n} abonos nuevos importados${errores ? `, ${errores} filas omitidas` : ""}.`, n ? "info" : "warning");
       await cargar();
     } catch (e) { void popupAviso("Abonos SPEI", mensajeError(e), "error"); }
@@ -123,6 +131,26 @@ export function StpSpei() {
     } catch (e) { void popupAviso("Conciliación STP", mensajeError(e), "error"); }
     finally { setBusy(false); }
   }
+
+  // Conciliación automática: al abrir, después de importar abonos y cada 2 minutos mientras la vista está abierta.
+  const [auto, setAuto] = useState<string>("Conciliación automática: esperando…");
+  const correrAuto = useCallback(async () => {
+    try {
+      const r = await conciliarAutomatico();
+      const hora = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+      setAuto(`Conciliación automática (${hora}): ${r.conciliados} nuevos conciliados · ${r.yaConciliados} ya conciliados · ${r.sinCoincidencia} sin coincidencia.`);
+      if (r.conciliados > 0) await cargar();
+    } catch (e) {
+      setAuto("Conciliación automática: no se pudo completar. " + mensajeError(e));
+    }
+  }, [cargar]);
+  useEffect(() => {
+    if (cargando) return;
+    void correrAuto();
+    const id = window.setInterval(() => void correrAuto(), 120000);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cargando]);
 
   const set = (k: keyof typeof ORDEN_VACIA) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
 
@@ -171,7 +199,7 @@ export function StpSpei() {
             </select>
           </Campo>
           <Campo label="Nombre beneficiario" htmlFor="stp-nombre"><input id="stp-nombre" className={inputCls} value={f.nombreBeneficiario} onChange={set("nombreBeneficiario")} /></Campo>
-          <Campo label="RFC / CURP beneficiario" htmlFor="stp-rfc"><input id="stp-rfc" placeholder="ND" className={inputCls} value={f.rfcCurpBeneficiario} onChange={set("rfcCurpBeneficiario")} /></Campo>
+          <Campo label="RFC del destinatario (o CURP)" htmlFor="stp-rfc"><input id="stp-rfc" placeholder="RFC 12/13 o CURP" className={inputCls} value={f.rfcCurpBeneficiario} onChange={set("rfcCurpBeneficiario")} /></Campo>
           <Campo label="Monto (MXN)" htmlFor="stp-monto"><input id="stp-monto" type="number" step="0.01" min="0" className={inputCls} value={f.monto} onChange={set("monto")} /></Campo>
           <Campo label="Concepto de pago" htmlFor="stp-concepto"><input id="stp-concepto" maxLength={39} className={inputCls} value={f.conceptoPago} onChange={set("conceptoPago")} /></Campo>
           <div className="sm:col-span-2 lg:col-span-4">
@@ -225,6 +253,7 @@ export function StpSpei() {
             <BotonShimmer type="button" disabled={busy || abonos.length === 0} onClick={() => void conciliar()}><CheckCircle2 /> Conciliar con pasarela</BotonShimmer>
           </div>
         </div>
+        <p className="mb-3 text-xs text-fg-muted" data-testid="stp-auto-conciliacion">{auto} El botón queda como respaldo.</p>
         {cargando ? <p className="text-sm text-fg-muted">Cargando…</p> : abonos.length === 0 ? <p className="text-sm text-fg-muted">Sin abonos importados.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">

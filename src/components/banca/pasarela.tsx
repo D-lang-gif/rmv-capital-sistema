@@ -15,21 +15,46 @@ import { cn } from "@/lib/utils";
 import { BotonShimmer, Campo, Card, Titulo, inputCls } from "./ui";
 import { BadgeSoberana } from "./usuarios";
 import { StpSpei } from "./stp";
+import { ConfigServidorTimbrado } from "./timbrado";
+import { conciliarAutomatico } from "@/lib/soberano/stp";
 
 /* Banca Soberana · Pasarela y conciliación (solo "soberano"). */
 
-type Vista = "pasarela" | "stp" | "bancomer" | "atm";
+type Vista = "pasarela" | "stp" | "bancomer" | "atm" | "servidor";
 const VISTAS: Array<{ id: Vista; label: string; icon: typeof Wallet }> = [
   { id: "pasarela", label: "Pasarela de pagos", icon: Wallet },
   { id: "stp", label: "STP / SPEI", icon: Send },
   { id: "bancomer", label: "Estado de cuenta Bancomer", icon: Landmark },
   { id: "atm", label: "Movimientos ATM", icon: Banknote },
+  { id: "servidor", label: "Servidor y timbrado", icon: Landmark },
 ];
 
 export function PasarelaConciliacion() {
   const [vista, setVista] = useState<Vista>("pasarela");
   const [user, setUser] = useState<User | null>(auth.currentUser);
+  const [auto, setAuto] = useState("Conciliación automática: esperando…");
   useEffect(() => onAuthStateChanged(auth, setUser), []);
+  // Conciliación automática de operaciones de pasarela con abonos STP: al entrar el administrador y cada 2 minutos.
+  useEffect(() => {
+    if (!user) return;
+    let vivo = true;
+    const correr = async () => {
+      try {
+        const r = await conciliarAutomatico();
+        const hora = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+        if (vivo) setAuto(`Conciliación automática (${hora}): ${r.conciliados} nuevos conciliados · ${r.yaConciliados} ya conciliados · ${r.sinCoincidencia} sin coincidencia.`);
+        window.dispatchEvent(new Event("rmv-conciliacion-auto"));
+      } catch (e) {
+        if (vivo) setAuto("Conciliación automática: no se pudo completar. " + mensajeError(e));
+      }
+    };
+    void correr();
+    const id = window.setInterval(() => void correr(), 120000);
+    return () => {
+      vivo = false;
+      window.clearInterval(id);
+    };
+  }, [user]);
 
   return (
     <div className="flex flex-col gap-4" data-testid="pasarela-conciliacion">
@@ -53,10 +78,13 @@ export function PasarelaConciliacion() {
           </button>
         ))}
       </div>
+      {user ? <p className="text-xs text-fg-muted" data-testid="auto-conciliacion">{auto}</p> : null}
       {!user ? (
         <Card>
           <p className="text-sm text-fg-muted">Sin sesión de nube del administrador. Vuelve a entrar como soberano para usar este módulo.</p>
         </Card>
+      ) : vista === "servidor" ? (
+        <ConfigServidorTimbrado />
       ) : vista === "pasarela" ? (
         <Pasarela />
       ) : vista === "stp" ? (
@@ -96,6 +124,16 @@ function Pasarela() {
     finally { setCargando(false); }
   }, []);
   useEffect(() => { void cargar(); }, [cargar]);
+  // La conciliación automática corre en segundo plano: se refresca la lista cada 15 s para reflejarla.
+  useEffect(() => {
+    const refrescar = () => { void listarOperaciones().then(setOps).catch(() => undefined); };
+    const id = window.setInterval(refrescar, 15000);
+    window.addEventListener("rmv-conciliacion-auto", refrescar);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("rmv-conciliacion-auto", refrescar);
+    };
+  }, []);
 
   const st = useMemo(() => estadisticas(ops), [ops]);
   const visibles = filtro ? ops.filter((o) => o.estado === filtro) : ops;

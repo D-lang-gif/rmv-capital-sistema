@@ -25,13 +25,15 @@ import { fmtFecha, fmtMXN } from "@/lib/banca/formato";
 import { mensajeError, useUsuariosStore, type CuentaInterna } from "@/lib/banca/usuarios";
 import { hashAfiliado, leerHashAfiliado, type AfiliadoTab } from "@/lib/rutas";
 import { useNexusStore } from "@/lib/nexus/store";
-import { BadgeSoberana, CLAVE_MINIMA, CuentaCard, EstadoNube, Frase, MovimientosInternos } from "./usuarios";
+import { BadgeSoberana, CLAVE_MINIMA, CuentaCard, EstadoNube, Frase, MovimientosInternos, Transferir } from "./usuarios";
+import { revisarRfc } from "@/lib/banca/rfc";
 import { BotonShimmer, Campo, Card, Titulo, inputCls } from "./ui";
 import { ErrorTarjeta } from "@/components/nexus/error-pantalla";
 
 const MENU: Array<{ id: AfiliadoTab; label: string; icon: typeof Landmark }> = [
   { id: "status", label: "Status", icon: Landmark },
   { id: "operaciones", label: "Operaciones", icon: Activity },
+  { id: "transferir", label: "Transferir", icon: ArrowUpRight },
   { id: "envios", label: "Envíos", icon: ArrowUpRight },
   { id: "pagos", label: "Pagos", icon: Wallet },
   { id: "token", label: "Token digital", icon: KeyRound },
@@ -211,6 +213,17 @@ export function AfiliadoApp() {
                 <OperacionesVista conApi={conApi} />
               </ErrorTarjeta>
             )}
+            {tab === "transferir" && (
+              <ErrorTarjeta nombre="Transferir">
+                {uNube && cuentasNube.length > 0 ? (
+                  <Transferir soloDe={uNube.id} propia />
+                ) : (
+                  <Card>
+                    <p className="text-sm text-fg-muted">Para transferir entre cuentas internas necesitas una cuenta interna RMV. El administrador puede emitirte una.</p>
+                  </Card>
+                )}
+              </ErrorTarjeta>
+            )}
             {tab === "envios" && (
               <ErrorTarjeta nombre="Envíos">
                 <EnviosVista conApi={conApi} cuentas={listaDe(status?.cuentas, ["cuentas"])} onHecho={() => void recargarStatus()} />
@@ -354,6 +367,7 @@ function ListaOperaciones({ items }: { items: OperacionAfiliado[] }) {
               {est.etiqueta}
               {filaFecha(o) ? ` · ${fmtFecha(filaFecha(o))}` : ""}
             </p>
+            {o.rfc_destinatario || o.rfc ? <p className="text-xs text-fg-muted">RFC destinatario: <span className="font-mono">{o.rfc_destinatario || o.rfc}</span></p> : null}
           </Card>
         );
       })}
@@ -383,7 +397,7 @@ function OperacionesVista({ conApi }: { conApi: boolean }) {
     return (
       <div className="flex flex-col gap-5">
         <EstadoNube />
-        <MovimientosInternos titulo="Mis movimientos" />
+        <MovimientosInternos titulo="Mis movimientos" timbrar />
       </div>
     );
   }
@@ -432,6 +446,7 @@ function EnviosVista({
   const [monto, setMonto] = useState("");
   const [concepto, setConcepto] = useState("");
   const [beneficiario, setBeneficiario] = useState("");
+  const [rfc, setRfc] = useState("");
   const [origen, setOrigen] = useState(cuentas[0]?.numero ?? "");
   const [busy, setBusy] = useState(false);
 
@@ -456,10 +471,12 @@ function EnviosVista({
     const cl = clabe.replace(/\D/g, "");
     if (cl.length !== 18) return popupAviso("CLABE no válida", "Deben ser 18 dígitos.");
     if (!m) return popupAviso("Monto no válido", "Escribe un monto mayor a cero, con hasta 2 decimales.");
+    const rv = revisarRfc(rfc);
+    if (!rv.ok) return popupAviso("RFC del destinatario no válido", rv.motivo);
     setBusy(true);
     try {
       const r = await afiliadoApi.registrarEnvio(
-        { clabe: cl, monto: m, concepto: concepto.trim() || "Envío SPEI", beneficiario: beneficiario.trim(), cuenta_origen: origen || undefined },
+        { clabe: cl, monto: m, concepto: concepto.trim() || "Envío SPEI", beneficiario: beneficiario.trim(), cuenta_origen: origen || undefined, rfc_destinatario: rv.rfc },
         nuevaLlaveIdempotencia(),
       );
       const aviso = avisoDelSistema(r);
@@ -468,6 +485,7 @@ function EnviosVista({
       setMonto("");
       setConcepto("");
       setBeneficiario("");
+      setRfc("");
       await cargar();
       onHecho();
     } catch (err) {
@@ -501,6 +519,9 @@ function EnviosVista({
           </Campo>
           <Campo label="Beneficiario" htmlFor="env-ben">
             <input id="env-ben" className={inputCls} value={beneficiario} onChange={(e) => setBeneficiario(e.target.value)} maxLength={200} />
+          </Campo>
+          <Campo label="RFC del destinatario" htmlFor="env-rfc" hint={rfc.trim() ? (revisarRfc(rfc).ok ? "✓ RFC válido" : (revisarRfc(rfc) as { ok: false; motivo: string }).motivo) : "Obligatorio · 12 o 13 caracteres"}>
+            <input id="env-rfc" className={inputCls + " font-mono uppercase"} value={rfc} onChange={(e) => setRfc(e.target.value.toUpperCase().slice(0, 13))} maxLength={13} autoComplete="off" />
           </Campo>
           <Campo label="Monto (MXN)" htmlFor="env-monto">
             <input id="env-monto" inputMode="decimal" className={inputCls} value={monto} onChange={(e) => setMonto(e.target.value)} placeholder="0.00" />
@@ -539,6 +560,7 @@ function PagosVista({
   const [monto, setMonto] = useState("");
   const [concepto, setConcepto] = useState("");
   const [origen, setOrigen] = useState(cuentas[0]?.numero ?? "");
+  const [rfc, setRfc] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -561,10 +583,12 @@ function PagosVista({
     const m = montoParaApi(monto);
     if (!destino.trim()) return popupAviso("Falta el destino", "Escribe una referencia o cuenta de destino.");
     if (!m) return popupAviso("Monto no válido", "Escribe un monto mayor a cero, con hasta 2 decimales.");
+    const rv = revisarRfc(rfc);
+    if (!rv.ok) return popupAviso("RFC del destinatario no válido", rv.motivo);
     setBusy(true);
     try {
       const r = await afiliadoApi.registrarPago(
-        { destino: destino.trim(), monto: m, concepto: concepto.trim() || "Pago", cuenta_origen: origen || undefined },
+        { destino: destino.trim(), monto: m, concepto: concepto.trim() || "Pago", cuenta_origen: origen || undefined, rfc_destinatario: rv.rfc },
         nuevaLlaveIdempotencia(),
       );
       const aviso = avisoDelSistema(r);
@@ -572,6 +596,7 @@ function PagosVista({
       setDestino("");
       setMonto("");
       setConcepto("");
+      setRfc("");
       await cargar();
       onHecho();
     } catch (err) {
@@ -602,6 +627,9 @@ function PagosVista({
           ) : null}
           <Campo label="Destino o referencia" htmlFor="pg-dst">
             <input id="pg-dst" className={inputCls} value={destino} onChange={(e) => setDestino(e.target.value)} maxLength={40} />
+          </Campo>
+          <Campo label="RFC del destinatario" htmlFor="pg-rfc" hint={rfc.trim() ? (revisarRfc(rfc).ok ? "✓ RFC válido" : (revisarRfc(rfc) as { ok: false; motivo: string }).motivo) : "Obligatorio · 12 o 13 caracteres"}>
+            <input id="pg-rfc" className={inputCls + " font-mono uppercase"} value={rfc} onChange={(e) => setRfc(e.target.value.toUpperCase().slice(0, 13))} maxLength={13} autoComplete="off" />
           </Campo>
           <Campo label="Monto (MXN)" htmlFor="pg-monto">
             <input id="pg-monto" inputMode="decimal" className={inputCls} value={monto} onChange={(e) => setMonto(e.target.value)} placeholder="0.00" />
