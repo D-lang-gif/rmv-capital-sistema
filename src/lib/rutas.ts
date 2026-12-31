@@ -36,7 +36,7 @@ const PESTANAS: BancaTab[] = [
   "servidor",
 ];
 
-export const PESTANAS_AFILIADO = ["status", "operaciones", "envios", "pagos", "token"] as const;
+export const PESTANAS_AFILIADO = ["status", "operaciones", "transferir", "envios", "pagos", "token"] as const;
 export type AfiliadoTab = (typeof PESTANAS_AFILIADO)[number];
 
 export function leerHashAfiliado(hash: string): AfiliadoTab | null {

@@ -270,6 +270,21 @@ export async function conciliarConPasarela(): Promise<{ conciliados: number; sin
   return { conciliados, sinCoincidencia, yaConciliados };
 }
 
+/**
+ * Conciliación automática: igual que conciliarConPasarela, pero una sola corrida a la vez
+ * (si ya hay una en curso, devuelve esa misma promesa). Idempotente: no toca lo ya conciliado
+ * ni borra o cambia operaciones originales.
+ */
+let corridaEnCurso: Promise<{ conciliados: number; sinCoincidencia: number; yaConciliados: number }> | null = null;
+export function conciliarAutomatico(): Promise<{ conciliados: number; sinCoincidencia: number; yaConciliados: number }> {
+  if (!corridaEnCurso) {
+    corridaEnCurso = conciliarConPasarela().finally(() => {
+      corridaEnCurso = null;
+    });
+  }
+  return corridaEnCurso;
+}
+
 export function estadisticasStp(ordenes: OrdenStp[], abonos: AbonoStp[]) {
   const enviadas = ordenes.filter((o) => o.stp_id);
   return {

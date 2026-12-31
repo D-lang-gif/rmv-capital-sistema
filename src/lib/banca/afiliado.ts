@@ -58,6 +58,8 @@ export type OperacionAfiliado = {
   estado?: string;
   origen?: string | null;
   destino?: string | null;
+  rfc_destinatario?: string | null;
+  rfc?: string | null;
   cuenta_origen?: string | null;
   cuenta_destino?: string | null;
   metodo?: string | null;
@@ -170,7 +172,7 @@ export const afiliadoApi = {
     pedirAfiliado<{ operaciones: OperacionAfiliado[]; total: number }>(`/api/afiliado/operaciones?limite=${limite}`),
   envios: () => pedirAfiliado<{ envios: OperacionAfiliado[]; mensaje: string }>("/api/afiliado/envios"),
   registrarEnvio: (
-    d: { clabe: string; monto: string; concepto: string; beneficiario: string; cuenta_origen?: string },
+    d: { clabe: string; monto: string; concepto: string; beneficiario: string; cuenta_origen?: string; rfc_destinatario?: string },
     llave: string,
   ) =>
     pedirAfiliado<OrdenAfiliado>(
@@ -181,7 +183,7 @@ export const afiliadoApi = {
     ),
   pagos: () => pedirAfiliado<{ pagos: OperacionAfiliado[]; mensaje: string }>("/api/afiliado/pagos"),
   registrarPago: (
-    d: { destino: string; monto: string; concepto: string; cuenta_origen?: string },
+    d: { destino: string; monto: string; concepto: string; cuenta_origen?: string; rfc_destinatario?: string },
     llave: string,
   ) =>
     pedirAfiliado<OrdenAfiliado>(

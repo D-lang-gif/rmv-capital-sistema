@@ -15,6 +15,8 @@ import {
   onSnapshot,
   query,
   runTransaction,
+  getDoc,
+  increment,
   setDoc,
   updateDoc,
   where,
@@ -82,7 +84,13 @@ export type MovimientoInterno = {
   monto: number;
   concepto: string;
   fecha: string;
+  /** RFC de la persona a la que va dirigido el movimiento (opcional en movimientos internos). */
+  rfcDestinatario?: string | null;
+  nombreDestinatario?: string | null;
 };
+
+/** Datos del destinatario que acompañan a un movimiento. */
+export type Destinatario = { rfc?: string | null; nombre?: string | null };
 
 export type EstadoNube = "inactiva" | "conectando" | "conectada" | "sin-conexion";
 
@@ -106,10 +114,17 @@ type UsuariosState = {
   emitirTarjeta: (cuentaId: string) => Promise<void>;
   alternarTarjeta: (cuentaId: string) => Promise<void>;
   /** Abono interno (transacción: saldo + movimiento). Devuelve el folio. */
-  abonarInterno: (cuentaId: string, monto: number) => Promise<string>;
+  abonarInterno: (cuentaId: string, monto: number, dest?: Destinatario) => Promise<string>;
   /** Transferencia entre cuentas internas (transacción). Devuelve el folio. */
-  moverSaldo: (origenId: string, destinoId: string, monto: number) => Promise<string>;
+  moverSaldo: (origenId: string, destinoId: string, monto: number, dest?: Destinatario) => Promise<string>;
+  /** Transferencia hecha por el propio usuario desde una de sus cuentas (verificada por las reglas). */
+  transferirPropia: (origenId: string, numeroDestino: string, monto: number, dest?: Destinatario) => Promise<string>;
+  /** Busca una cuenta destino por número en el directorio. */
+  buscarDestino: (numero: string) => Promise<DestinoDirectorio | null>;
 };
+
+export type DestinoDirectorio = { cuentaId: string; uid: string; numero: string; estado: string; nombre: string };
+
 
 const HEX = "0123456789ABCDEF";
 function bloque(n = 4): string {
@@ -164,7 +179,7 @@ function aCuenta(id: string, d: any): CuentaInterna {
   };
 }
 function aMov(id: string, d: any): MovimientoInterno {
-  return { id, folio: d.folio ?? id, cuentaId: d.cuentaId, uid: d.uid, tipo: d.tipo, monto: Number(d.monto) || 0, concepto: d.concepto ?? "", fecha: d.fecha ?? "" };
+  return { id, folio: d.folio ?? id, cuentaId: d.cuentaId, uid: d.uid, tipo: d.tipo, monto: Number(d.monto) || 0, concepto: d.concepto ?? "", fecha: d.fecha ?? "", rfcDestinatario: d.rfcDestinatario ?? null, nombreDestinatario: d.nombreDestinatario ?? null };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
@@ -182,6 +197,42 @@ function tarjetasDe(cuentas: CuentaInterna[]): TarjetaInterna[] {
     }));
 }
 
+/**
+ * Directorio de cuentas: directorio/{numero} = { cuentaId, uid, numero, estado, nombre }.
+ * Solo lo escribe el administrador (al cargar sus cuentas); un usuario puede consultar UNA
+ * cuenta por su número exacto, nunca listar. No contiene saldos.
+ */
+const directorioPublicado = new Map<string, string>();
+let usuariosActuales: () => UsuarioInterno[] = () => [];
+async function publicarDirectorio(cs: CuentaInterna[]) {
+  const usuarios = usuariosActuales();
+  for (const c of cs) {
+    const nombre = usuarios.find((u) => u.id === c.usuarioId)?.nombre ?? "";
+    const firma = [c.id, c.usuarioId, c.estado, nombre].join("|");
+    if (directorioPublicado.get(c.numero) === firma) continue;
+    try {
+      const ref = doc(db, "directorio", c.numero);
+      const prev = await getDoc(ref);
+      const d = prev.exists() ? prev.data() : null;
+      if (!d || d.cuentaId !== c.id || d.uid !== c.usuarioId || d.estado !== c.estado || (d.nombre ?? "") !== nombre) {
+        await setDoc(ref, { cuentaId: c.id, uid: c.usuarioId, numero: c.numero, estado: c.estado, nombre });
+      }
+      directorioPublicado.set(c.numero, firma);
+    } catch {
+      /* se reintenta en el siguiente cambio */
+    }
+  }
+}
+
+function camposDestinatario(dest?: Destinatario): Record<string, string> {
+  const out: Record<string, string> = {};
+  const rfc = (dest?.rfc ?? "").trim().toUpperCase();
+  const nombre = (dest?.nombre ?? "").trim();
+  if (rfc) out.rfcDestinatario = rfc;
+  if (nombre) out.nombreDestinatario = nombre;
+  return out;
+}
+
 const porFechaDesc = <T extends { fecha: string }>(a: T, b: T) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0);
 
 let escuchas: Unsubscribe[] = [];
@@ -197,7 +248,9 @@ export function mensajeError(e: unknown): string {
   return "No se pudo completar la operación en la nube.";
 }
 
-export const useUsuariosStore = create<UsuariosState>()((set, get) => ({
+export const useUsuariosStore = create<UsuariosState>()((set, get) => {
+  usuariosActuales = () => get().usuarios;
+  return {
   usuarios: [],
   cuentas: [],
   tarjetas: [],
@@ -226,6 +279,7 @@ export const useUsuariosStore = create<UsuariosState>()((set, get) => ({
         onSnapshot(collection(db, "cuentas"), (s) => {
           const cs = s.docs.map((d) => aCuenta(d.id, d.data())).sort((a, b) => (a.alta < b.alta ? -1 : 1));
           set({ cuentas: cs, tarjetas: tarjetasDe(cs) });
+          void publicarDirectorio(cs);
         }, fallo),
         onSnapshot(collection(db, "movimientos"), (s) => {
           set({ movimientos: s.docs.map((d) => aMov(d.id, d.data())).sort(porFechaDesc) });
@@ -322,7 +376,7 @@ export const useUsuariosStore = create<UsuariosState>()((set, get) => ({
     await updateDoc(doc(db, "cuentas", cuentaId), { "tarjeta.estado": c.tarjeta.estado === "activa" ? "bloqueada" : "activa" });
   },
 
-  abonarInterno: async (cuentaId, monto) => {
+  abonarInterno: async (cuentaId, monto, dest) => {
     const folio = nuevoFolio();
     const cRef = doc(db, "cuentas", cuentaId);
     await runTransaction(db, async (tx) => {
@@ -332,13 +386,60 @@ export const useUsuariosStore = create<UsuariosState>()((set, get) => ({
       if (d.estado !== "activa") throw new Error("La cuenta no está activa.");
       tx.update(cRef, { saldo: redondear((Number(d.saldo) || 0) + monto) });
       tx.set(doc(collection(db, "movimientos")), {
-        folio, cuentaId, uid: d.uid, tipo: "ABONO", monto: redondear(monto), concepto: `Abono interno a ${d.numero}`, fecha: ahora(),
+        folio, cuentaId, uid: d.uid, tipo: "ABONO", monto: redondear(monto), concepto: `Abono interno a ${d.numero}`, fecha: ahora(), ...camposDestinatario(dest),
       });
     });
     return folio;
   },
 
-  moverSaldo: async (origenId, destinoId, monto) => {
+  buscarDestino: async (numero) => {
+    const n = numero.trim().toUpperCase();
+    if (!/^RMV-[0-9A-F]{4}-[0-9A-F]{4}$/.test(n)) return null;
+    const s = await getDoc(doc(db, "directorio", n));
+    if (!s.exists()) return null;
+    const d = s.data();
+    return { cuentaId: d.cuentaId, uid: d.uid, numero: d.numero ?? n, estado: d.estado ?? "activa", nombre: d.nombre ?? "" };
+  },
+
+  transferirPropia: async (origenId, numeroDestino, monto, dest) => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw new Error("Inicia sesión de nuevo.");
+    const destino = await get().buscarDestino(numeroDestino);
+    if (!destino) throw new Error("No existe una cuenta interna con ese número. Revísalo con quien te lo dio.");
+    if (destino.cuentaId === origenId) throw new Error("La cuenta destino debe ser distinta de la cuenta origen.");
+    if (destino.estado !== "activa") throw new Error("La cuenta destino no está activa.");
+    const folio = nuevoFolio();
+    const m = redondear(monto);
+    const oRef = doc(db, "cuentas", origenId);
+    const dRef = doc(db, "cuentas", destino.cuentaId);
+    await runTransaction(db, async (tx) => {
+      const so = await tx.get(oRef);
+      if (!so.exists()) throw new Error("Cuenta origen no encontrada.");
+      const o = so.data();
+      if (o.uid !== uid) throw new Error("La cuenta origen no es tuya.");
+      if (o.estado !== "activa") throw new Error("Tu cuenta no está activa.");
+      const saldo = Number(o.saldo) || 0;
+      if (m > saldo) throw new Error("Saldo insuficiente.");
+      // No se lee la cuenta destino (el usuario no puede ver saldos ajenos): el saldo se suma con increment()
+      // y las reglas comprueban que la cuenta exista, esté activa y reciba exactamente el monto.
+      const d = { uid: destino.uid, numero: destino.numero };
+      const f = ahora();
+      const rfc = (dest?.rfc ?? "").trim().toUpperCase() || null;
+      const nombre = (dest?.nombre ?? "").trim() || destino.nombre || null;
+      tx.set(doc(db, "transferencias", folio), {
+        folio, origenId, destinoId: destino.cuentaId, origenUid: o.uid, destinoUid: d.uid, monto: m,
+        rfcDestinatario: rfc, nombreDestinatario: nombre, creadoPor: uid, fecha: f,
+      });
+      tx.update(oRef, { saldo: redondear(saldo - m), ultimoFolioTransferencia: folio });
+      tx.update(dRef, { saldo: increment(m), ultimoFolioTransferencia: folio });
+      const extra = { ...(rfc ? { rfcDestinatario: rfc } : {}), ...(nombre ? { nombreDestinatario: nombre } : {}) };
+      tx.set(doc(db, "movimientos", `${folio}-E`), { folio, cuentaId: origenId, uid: o.uid, tipo: "ENVIO", monto: -m, concepto: `${o.numero} → ${d.numero}`, fecha: f, ...extra });
+      tx.set(doc(db, "movimientos", `${folio}-R`), { folio, cuentaId: destino.cuentaId, uid: d.uid, tipo: "RECEPCION", monto: m, concepto: `${o.numero} → ${d.numero}`, fecha: f, ...extra });
+    });
+    return folio;
+  },
+
+  moverSaldo: async (origenId, destinoId, monto, dest) => {
     const folio = nuevoFolio();
     const oRef = doc(db, "cuentas", origenId);
     const dRef = doc(db, "cuentas", destinoId);
@@ -353,9 +454,10 @@ export const useUsuariosStore = create<UsuariosState>()((set, get) => ({
       const f = ahora();
       tx.update(oRef, { saldo: redondear(so$ - monto) });
       tx.update(dRef, { saldo: redondear((Number(d.saldo) || 0) + monto) });
-      tx.set(doc(collection(db, "movimientos")), { folio, cuentaId: origenId, uid: o.uid, tipo: "ENVIO", monto: -redondear(monto), concepto: `${o.numero} → ${d.numero}`, fecha: f });
-      tx.set(doc(collection(db, "movimientos")), { folio, cuentaId: destinoId, uid: d.uid, tipo: "RECEPCION", monto: redondear(monto), concepto: `${o.numero} → ${d.numero}`, fecha: f });
+      tx.set(doc(collection(db, "movimientos")), { folio, cuentaId: origenId, uid: o.uid, tipo: "ENVIO", monto: -redondear(monto), concepto: `${o.numero} → ${d.numero}`, fecha: f, ...camposDestinatario(dest) });
+      tx.set(doc(collection(db, "movimientos")), { folio, cuentaId: destinoId, uid: d.uid, tipo: "RECEPCION", monto: redondear(monto), concepto: `${o.numero} → ${d.numero}`, fecha: f, ...camposDestinatario(dest) });
     });
     return folio;
   },
-}));
+};
+});
