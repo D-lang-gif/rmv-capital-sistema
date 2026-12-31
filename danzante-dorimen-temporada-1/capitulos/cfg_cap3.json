@@ -1,0 +1,30 @@
+{
+ "cap": "3",
+ "titulo": "Los jaguares de Dorimen",
+ "salida": "capitulo_03_los_jaguares_de_dorimen.mp4",
+ "scenes": [
+  {
+   "key": "a",
+   "file": "c3a.mp4"
+  },
+  {
+   "key": "b",
+   "file": "c3b.mp4"
+  },
+  {
+   "key": "c",
+   "file": "c3c2.mp4"
+  },
+  {
+   "key": "d",
+   "file": "c3d2.mp4"
+  }
+ ],
+ "tension": [
+  [
+   0,
+   1,
+   0.85
+  ]
+ ]
+}

@@ -1,0 +1,56 @@
+{
+ "cap": "6",
+ "titulo": "El Canto del Nagual",
+ "salida": "capitulo_06_el_canto_del_nagual.mp4",
+ "scenes": [
+  {
+   "key": "a",
+   "file": "c6a.mp4"
+  },
+  {
+   "key": "b",
+   "file": "c6b.mp4"
+  },
+  {
+   "key": "c",
+   "file": "c6c.mp4"
+  },
+  {
+   "key": "d",
+   "file": "c6d.mp4"
+  }
+ ],
+ "overlays": {
+  "b": [
+   {
+    "id": "dragon",
+    "nombre": "EL DRAGÓN VERDE",
+    "papel": "Guardián de los danzantes",
+    "color": [
+     150,
+     240,
+     140
+    ],
+    "a": 4.5,
+    "b": 8.9
+   }
+  ]
+ },
+ "tension": [
+  [
+   0,
+   0.34,
+   0.9
+  ],
+  [
+   0.34,
+   0.7,
+   0.35
+  ],
+  [
+   0.7,
+   1,
+   0.95
+  ]
+ ]
+}

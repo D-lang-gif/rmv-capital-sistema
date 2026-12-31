@@ -1,0 +1,59 @@
+{
+ "cap": "9",
+ "titulo": "La Muerte de Dorimen",
+ "salida": "capitulo_09_la_muerte_de_dorimen.mp4",
+ "scenes": [
+  {
+   "key": "a",
+   "file": "c9a.mp4"
+  },
+  {
+   "key": "b",
+   "file": "c9b.mp4"
+  },
+  {
+   "key": "c",
+   "file": "c9c.mp4"
+  },
+  {
+   "key": "d",
+   "file": "c9de.mp4",
+   "ss": 0,
+   "to": 6.5
+  },
+  {
+   "key": "e",
+   "file": "c9de.mp4",
+   "ss": 7,
+   "to": 11
+  }
+ ],
+ "tension": [
+  [
+   0,
+   0.4,
+   1
+  ],
+  [
+   0.4,
+   0.6,
+   0.7
+  ],
+  [
+   0.6,
+   0.79,
+   0.15
+  ],
+  [
+   0.79,
+   1,
+   0.85
+  ]
+ ],
+ "final": [
+  "El Inicio",
+  "AVANCE TEMPORADA 2"
+ ],
+ "final_at": 1,
+ "final_title": true
+}

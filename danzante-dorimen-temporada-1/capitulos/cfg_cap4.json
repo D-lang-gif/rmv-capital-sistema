@@ -1,0 +1,35 @@
+{
+ "cap": "4",
+ "titulo": "El regreso de la fe",
+ "salida": "capitulo_04_el_regreso_de_la_fe.mp4",
+ "scenes": [
+  {
+   "key": "a",
+   "file": "c4a.mp4"
+  },
+  {
+   "key": "b",
+   "file": "c4b.mp4"
+  },
+  {
+   "key": "c",
+   "file": "c4c.mp4"
+  },
+  {
+   "key": "d",
+   "file": "c4d.mp4"
+  }
+ ],
+ "tension": [
+  [
+   0,
+   0.5,
+   0.35
+  ],
+  [
+   0.5,
+   1,
+   0.5
+  ]
+ ]
+}

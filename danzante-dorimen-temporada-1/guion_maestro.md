@@ -1,147 +1,139 @@
-# Guion maestro — El Danzante Legendario · Temporada 1
+# La Muerte de Dorimen — El Danzante Legendario · Temporada 1
 
-**Serie:** La Muerte de Dorimen — El Danzante Legendario
-**Producción:** Instituto de Arte y Cultura General Gregorio A. García, A.C. · Villa Gregorio A. García, Gómez Palacio, Durango
-**Formato:** vertical 1080x1920, ≈ 5 minutos, narración en español de México, tono de serie dramática de suspenso. Para toda la familia.
-**Temas:** cultura, tradición y fe.
+**Guion versión 2.** Instituto de Arte y Cultura General Gregorio A. García, A.C.
+**Formato:** serie animada vertical 9:16, nueve capítulos de 30 a 60 segundos; aproximadamente 5 minutos en total.
+**Estilo único:** caricatura animada en 2D, como la de los clips animados de Raúl. Los clips realistas del parque y de la entrega del tambor se vuelven a contar con escenas nuevas de caricatura.
+**Producción:** primero se entrega únicamente el capítulo 1 para su revisión.
 
-## Voces
+Todos los capítulos empiezan con una imagen clara y una frase del narrador que dice de quién se trata. El título del capítulo aparece sobre la imagen durante 2 segundos como máximo. La primera vez que sale un personaje, se muestra su nombre y su papel en pantalla. Cada capítulo termina en suspenso.
 
-| Personaje | Voz | Tratamiento |
-|---|---|---|
-| Narrador | es-MX-JorgeNeural | ritmo −10 %, tono −4 Hz: grave, pausado, solemne |
-| Niño | es-MX-JorgeNeural | tono +28 Hz, ritmo +6 % |
-| Niña | es-MX-DaliaNeural | tono +22 Hz, ritmo +4 % |
-| Maestro (el viejo) | es-MX-JorgeNeural | tono −14 Hz, ritmo −18 %: cálido y lento |
-| Dorimen, el Nagual | es-MX-JorgeNeural | tono −38 Hz, ritmo −15 %, eco grave |
+## Personajes
 
-**Regla de audio:** cuando un clip trae su propia voz original, se conserva y la narración nueva no se encima. La narración nueva entra en los puentes, las ilustraciones y las partes sin voz.
+- **Narrador:** cuenta la historia como leyenda. Voz mexicana dramática (es-MX-JorgeNeural).
+- **El viejo maestro:** antepasado danzante de Santa Cruz de Luján; entrega su tambor. Voz cálida, grave y lenta.
+- **El niño danzante:** no tiene nombre confirmado en los clips; se le llama así. Hereda el tambor.
+- **La niña:** su amiga y compañera de danza.
+- **Dorimen:** el Nagual, un brujo encapuchado de ojos rojos que se convierte en jaguar. Los jaguares negros de ojos rojos son sus nahuales, que le obedecen. Voz muy grave con eco.
+- **El dragón verde guardián:** protege a los danzantes de Luján.
 
 ---
 
-## 0. Gancho (0:00–0:03)
-**Imagen:** jaguar negro de ojos rojos (clip del capítulo 8).
-**NARRADOR:** «Unos ojos rojos vigilan la noche… y buscan el tambor roto.»
+## Prólogo / Capítulo 1 — La leyenda y el tambor roto (52.5 s)
 
-## 1. Prólogo — La herencia del tambor
-**Imagen:** pueblo ejidal al amanecer.
-**NARRADOR:** «La Muerte de Dorimen. El Danzante Legendario. Temporada uno.»
-**Imagen:** pueblo ejidal al amanecer.
-**NARRADOR:** «En Luján, tierra de danzantes, al amanecer, los pueblos despiertan con el recuerdo de sus abuelos.»
-**Video:** el viejo maestro entrega el tambor al niño.
-**NARRADOR:** «Allí, un viejo maestro puso en manos de un niño su tesoro más grande: un tambor.»
-**MAESTRO:** «Este tambor guarda la memoria de los que danzaron antes que tú. Cuídalo, hijo.»
-**NARRADOR:** «El niño no lo sabía todavía, pero ese tambor llevaba dentro la fe de todo un pueblo.»
+Capítulo terminado. El título aparece sobre la primera escena durante menos de 2 segundos.
 
-## 2. El tambor roto
-**Imagen:** tamborileros de pluma y tambor agrietado.
-**NARRADOR:** «Pero un día, el tambor apareció roto.»
-**Video (voz original):** «¡Viva la música! Roto no significa muerto. Ellos son mis amigos. Aquí el suelo es duro, pero el corazón es blando. Ese tambor roto, el mío suena fuerte. No tienes que demostrar nada, solo baila. ¿Y si no puedo?»
-**NARRADOR:** «Roto no significa muerto. Aunque la grieta doliera, el corazón del tambor seguía latiendo.»
+**1. (0.0–9.4 s).** Dorimen aparece solo frente a la luna y se transforma en un jaguar negro de ojos rojos. **Rótulo:** Dorimen — El Nagual, el brujo jaguar.
+**NARRADOR:** Cuenta la leyenda que en Gómez Palacio vive Dorimen, un brujo que se convierte en jaguar. Es el Nagual.  
+**DORIMEN:** ¡Acabaré con la danza de este pueblo!  
 
-## 3. La partida del maestro
-**Imagen:** danzante solo bajo la lluvia, círculo de plumas rotas.
-**NARRADOR:** «Entonces llegó la noche más triste. El viejo maestro partió, y el niño se quedó solo con su tambor roto y una pregunta en el pecho.»
-**MAESTRO (recuerdo):** «Cuando tengas miedo, hijo, no dejes de danzar.»
-**NIÑO:** «¿Y si no puedo, maestro?»
-**NARRADOR:** «Nadie respondió. Solo la lluvia… y, muy lejos, un canto oscuro.»
+**2. (9.4–17.4 s).** El viejo maestro toca su tambor sagrado en el pueblo de Luján, junto a una imagen de la Virgen de Guadalupe. **Rótulo:** El viejo maestro — Guardián del tambor de Luján.
+**NARRADOR:** Solo un tambor sagrado podía detenerlo. Lo cuidaba el viejo maestro de Luján, con fe en la Virgen de Guadalupe.  
 
-## 4. Capítulo 5 — El Despertar y la Prueba
-**Tarjeta:** Capítulo 5 — El Despertar y la Prueba
-**Video (voz original):** «Recuerda quién eres. Baila para recordar.»
-**NARRADOR:** «El niño cerró los ojos y recordó. Se puso las sonajas en los tobillos, levantó el penacho… y empezó a danzar.»
-**NARRADOR:** «La prueba no era vencer a nadie. Era creer. Y con cada paso, una luz dorada despertó a su alrededor.»
-**NIÑO:** «¡Puedo hacerlo! ¡Bailo para recordar!»
+**3. (17.4–22.5 s).** El niño danzante baila solo en el pueblo. **Rótulo:** El niño danzante — Heredero del tambor.
+**NARRADOR:** Un día eligió a su heredero, un niño que amaba bailar: el niño danzante.  
 
-## 5. Capítulo 6 — El Canto del Nagual
-**Tarjeta:** Capítulo 6 — El Canto del Nagual
-**Video (voz original):** «…enséñanos a recordar. ¡Tengo miedo! ¡Tengo miedo!»
-**NARRADOR:** «Pero la luz también llamó a la oscuridad. Desde las sombras llegó Dorimen, el Nagual de los ojos rojos, seguido de cuervos y jaguares negros.»
-**DORIMEN:** «Tu tambor está roto, niño… y pronto tu pueblo olvidará su danza.»
-**NARRADOR:** «El miedo quiso apagar la danza. Pero en el cielo apareció un guardián: el dragón verde, que protege a los que danzan con fe.»
+**4. (22.5–29.7 s).** El viejo maestro entrega el tambor al niño danzante.
+**MAESTRO:** Este tambor es tuyo, hijo. Baila siempre con fe.  
+**NIÑO:** Lo cuidaré toda mi vida, maestro.  
 
-## 6. Capítulo 7 — El Corazón de la Ciudad
-**Tarjeta:** Capítulo 7 — El Corazón de la Ciudad
-**Video (voz original del arranque):** «¡Bailaremos juntos!»
-**Imagen:** danzantes de pluma al atardecer.
-**NARRADOR:** «En la ciudad, los danzantes se reunieron alrededor del círculo de listones, con sus sonajas y sus velas.»
-**Video (voz original):** «Esta ciudad ahora tiene guardianes. No tenemos miedo, bailaremos juntos.»
-**NIÑA:** «No estás solo. Yo bailo contigo.»
-**NARRADOR:** «El niño encontró una amiga. Y juntos entendieron que el corazón de la ciudad late cuando su gente danza unida.»
+**5. (29.7–35.4 s).** De noche, Dorimen aparece con un jaguar negro que le obedece. **Rótulo:** Jaguar negro — Nahual al servicio de Dorimen.
+**NARRADOR:** Esa noche volvió Dorimen con un jaguar negro: uno de sus nahuales, que le obedecían.  
 
-## 7. Capítulo 8 — El Corazón y la Promesa
-**Tarjeta:** Capítulo 8 — El Corazón y la Promesa
-**Video (voz original):** «…tengo miedo. No estás solo.» … «¡Dorimen!»
-**NARRADOR:** «Aquella noche, en la azotea, la niña sintió miedo. El jaguar negro los observaba desde la oscuridad.»
-**NIÑA:** «¿Y si Dorimen regresa?»
-**NIÑO:** «Entonces bailaremos juntos. Te lo prometo.»
-**NARRADOR:** «Esa promesa fue más fuerte que el miedo.»
+**6. (35.4–40.8 s).** Dorimen usa su magia y parte el tambor que sostiene el niño.
+**DORIMEN:** ¡Sin tambor, tu pueblo será mío!  
+**NIÑO:** ¡No, mi tambor!  
 
-## 8. Capítulo 9 — La Muerte de Dorimen
-**Tarjeta:** Capítulo 9 — La Muerte de Dorimen
-**NARRADOR:** «Llegó el momento final. Dorimen salió de la sombra con todos sus jaguares.»
-**DORIMEN:** «¡Nadie puede con el Nagual!»
-**NARRADOR:** «El niño abrazó su tambor roto, pensó en su maestro, en su amiga y en su pueblo… y danzó con todo el corazón.»
-**Video:** dragón verde guardián.
-**NARRADOR:** «El dragón guardián se unió a su danza. La luz dorada envolvió la plaza… y la oscuridad de Dorimen se deshizo como humo ante el amanecer.»
-**NARRADOR:** «No venció la fuerza. Venció la danza, la tradición y la fe.»
+**7. (40.8–47.0 s).** Primer plano del niño con el tambor: la grieta atraviesa claramente todo el parche. El maestro lo consuela.
+**NIÑO:** ¡Se partió! ¿Y ahora qué hago?  
+**MAESTRO:** Está roto, hijo, pero aún tiene corazón.  
 
-## 9. Resumen de la Temporada 1 y avance de la Temporada 2
-**Video (voz original):** «El danzante legendario despertó su poder, derrotando a la oscuridad. Pero una nueva amenaza comienza. Con la muerte del viejo… buscará venganza.»
-**NARRADOR:** «El danzante legendario había despertado. Pero algo nuevo se movía en la oscuridad…»
-**DORIMEN (susurro):** «Esto… no ha terminado.»
-**NARRADOR:** «Continuará en la Temporada dos: El Inicio.»
+**8. (47.0–52.5 s).** Una sombra oscura envuelve al viejo maestro, que protege al niño. **Pantalla:** Continuará — Capítulo 2.
+**NARRADOR:** Pero la sombra de Dorimen alcanzó al viejo maestro...  
+**NIÑO:** ¡Maestro!  
+**NARRADOR:** Continuará.  
 
-## 10. Cierre
-**Tarjeta:** Temporada 1 Completa - Todos los derechos reservados - Instituto de Arte y Cultura General Gregorio García
-**NARRADOR:** «Temporada uno completa. Sigue la historia del Danzante Legendario, comenta qué parte te gustó más y compártela con tu familia. ¡Que viva la danza!»
+## Capítulo 2 — La última enseñanza del maestro (≈ 32 s)
 
+**Gancho:** El niño danzante sostiene al viejo maestro bajo la lluvia.
+**NARRADOR:** Cuenta la leyenda que aquella noche, el viejo maestro dio su última enseñanza al niño danzante.
+**MAESTRO:** Cuando tengas miedo… recuerda quién eres. Baila para recordar.
+El maestro entrega también su penacho de plumas y su figura se convierte suavemente en plumas de luz.
+**NIÑO:** No me deje solo…
+La niña llega con una sonaja y una vela.
+**NARRADOR:** Entonces apareció la niña, la mejor amiga del niño danzante y guardiana de las sonajas.
+**NIÑA:** No estás solo. Yo te acompaño.
+**Cierre:** Alrededor de ellos se encienden varios pares de ojos rojos.
 
-## Clips de difusión
+## Capítulo 3 — Los jaguares de Dorimen (≈ 30 s)
 
-Cada clip abre con su propio gancho visual y hablado, con el título del capítulo en pantalla desde el primer segundo. Después continúa con los bloques correspondientes del episodio y termina con un anuncio del siguiente clip.
+**Gancho:** Un jaguar negro de ojos rojos sale de la sombra.
+**NARRADOR:** Cuenta la leyenda que Dorimen tenía a su servicio a los jaguares negros: sus nahuales, que obedecían todas sus órdenes.
+El jaguar rodea a los niños.
+**NIÑA:** ¿Qué quieren de nosotros?
+**NIÑO:** Quieren el tambor. ¡Corre!
+Los dos niños huyen entre los mezquites; la niña sacude su sonaja y el jaguar se detiene un instante.
+**Cierre:** Frente a ellos, Dorimen se transforma de jaguar otra vez en brujo.
 
-### 01_prologo_la_herencia_del_tambor
-- **Gancho — NARRADOR:** «Un viejo maestro le entregó un tambor… y con él, un destino.»
-- **Cierre — NARRADOR:** «Continúa… en El tambor roto.»
-- **Texto en pantalla:** Continúa en: El tambor roto
+## Capítulo 4 — El regreso de la fe (≈ 30 s)
 
-### 02_el_tambor_roto
-- **Gancho — NARRADOR:** «El tambor estaba roto… pero roto no significa muerto.»
-- **Cierre — NARRADOR:** «Continúa… en La partida del maestro.»
-- **Texto en pantalla:** Continúa en: La partida del maestro
+**Gancho:** El niño danzante y la niña se refugian junto a un altar con velas de la Virgen de Guadalupe.
+**NARRADOR:** Cuenta la leyenda que los niños escaparon hasta el altar donde los danzantes de Luján rezaban a la Virgen de Guadalupe.
+**NIÑO:** Virgencita, dame valor. No sé si podré.
+**NIÑA:** Ponte el penacho. Tu maestro vive en cada paso que des.
+El niño se pone el penacho y se ata las sonajas a los tobillos.
+**Cierre:** La grieta del tambor empieza a brillar con luz dorada.
 
-### 03_la_partida_del_maestro
-- **Gancho — NARRADOR:** «La noche en que el maestro partió, algo oscuro despertó.»
-- **Cierre — NARRADOR:** «Continúa… en el capítulo cinco: El Despertar y la Prueba.»
-- **Texto en pantalla:** Continúa en el Capítulo 5: El Despertar y la Prueba
+## Capítulo 5 — El Despertar y la Prueba (≈ 32 s)
 
-### 04_capitulo_5_el_despertar_y_la_prueba
-- **Gancho — NARRADOR:** «Recuerda quién eres… baila para recordar.»
-- **Cierre — NARRADOR:** «Continúa… en el capítulo seis: El Canto del Nagual.»
-- **Texto en pantalla:** Continúa en el Capítulo 6: El Canto del Nagual
+**Gancho:** El niño danzante golpea la tierra con los pies.
+**NARRADOR:** Cuenta la leyenda que el niño danzante despertó su poder al comenzar a bailar.
+Se usan partes animadas del clip original del capítulo 5.
+**Voz del maestro:** Recuerda quién eres. Baila para recordar.
+**NIÑO:** ¿Y si no puedo?
+**NIÑA:** ¡No tienes que demostrar nada! ¡Solo baila!
+El niño gira; un anillo dorado lo rodea.
+**Cierre:** Dorimen observa desde una colina: «Así que despertaste…».
 
-### 05_capitulo_6_el_canto_del_nagual
-- **Gancho — DORIMEN:** «Escucha, niño… este es el canto del Nagual.»
-- **Cierre — NARRADOR:** «Continúa… en el capítulo siete: El Corazón de la Ciudad.»
-- **Texto en pantalla:** Continúa en el Capítulo 7: El Corazón de la Ciudad
+## Capítulo 6 — El Canto del Nagual (≈ 32 s)
 
-### 06_capitulo_7_el_corazon_de_la_ciudad
-- **Gancho — NARRADOR:** «Esta ciudad ahora tiene guardianes.»
-- **Cierre — NARRADOR:** «Continúa… en el capítulo ocho: El Corazón y la Promesa.»
-- **Texto en pantalla:** Continúa en el Capítulo 8: El Corazón y la Promesa
+**Gancho:** Dorimen, solo, canta y levanta a sus jaguares negros.
+**NARRADOR:** Cuenta la leyenda que Dorimen, el Nagual, cantó para reunir a todos sus jaguares nahuales.
+**DORIMEN:** ¡Jaguares míos, rodeen al niño!
+Los jaguares atacan. Baja del cielo el dragón verde.
+**NARRADOR:** En ese momento llegó el dragón verde, el guardián que protege a los danzantes desde los tiempos antiguos.
+**DRAGÓN:** Mientras tu corazón dance, yo estaré contigo.
+**Cierre:** Dorimen señala hacia la ciudad: «Entonces apagaré la danza de toda la ciudad».
 
-### 07_capitulo_8_el_corazon_y_la_promesa
-- **Gancho — NIÑA:** «Tengo miedo…»
-- **Cierre — NARRADOR:** «Continúa… en el capítulo nueve: La Muerte de Dorimen.»
-- **Texto en pantalla:** Continúa en el Capítulo 9: La Muerte de Dorimen
+## Capítulo 7 — El Corazón de la Ciudad (≈ 32 s)
 
-### 08_capitulo_9_la_muerte_de_dorimen
-- **Gancho — DORIMEN:** «¡Nadie puede con el Nagual!»
-- **Cierre — NARRADOR:** «Continúa… en el resumen de la Temporada uno.»
-- **Texto en pantalla:** Continúa en el Resumen de la Temporada 1
+**Gancho:** Los danzantes de la plaza de Gómez Palacio huyen de la oscuridad.
+**NARRADOR:** Cuenta la leyenda que Dorimen llevó su oscuridad al corazón de la ciudad de Gómez Palacio.
+**NIÑO:** ¡Tengo miedo!
+**NIÑA:** No estás solo. Bailaremos juntos.
+Los niños y los danzantes forman el círculo de listones con sonajas.
+**Cierre:** Dorimen lanza una ola oscura y el niño pierde de vista a su amiga.
 
-### 09_resumen_temporada_1_y_avance_temporada_2
-- **Gancho — NARRADOR:** «Derrotó a la oscuridad… pero una nueva amenaza comienza.»
-- **Cierre — NARRADOR:** «Mira la Temporada uno completa, y espera la Temporada dos: El Inicio.»
-- **Texto en pantalla:** Mira la Temporada 1 completa y espera la Temporada 2: El Inicio
+## Capítulo 8 — El Corazón y la Promesa (≈ 30 s)
+
+**Gancho:** La niña y el niño se reencuentran en una azotea de noche.
+**NARRADOR:** Cuenta la leyenda que, antes de la última batalla, el niño danzante y la niña hicieron una promesa.
+**NIÑA:** Tengo miedo… ¿Y si Dorimen gana?
+**NIÑO:** No estás sola. Te prometo que bailaremos juntos hasta el amanecer.
+Juntan el tambor y la sonaja; ambos brillan.
+**Cierre:** Dorimen, convertido en un enorme jaguar negro, aterriza en la plaza.
+
+## Capítulo 9 — La Muerte de Dorimen y avance de la Temporada 2 (≈ 40 s)
+
+**Gancho:** Dorimen, el Nagual, convertido en jaguar, y el niño frente a frente.
+**NARRADOR:** Cuenta la leyenda que en la gran plaza, el niño danzante enfrentó por última vez a Dorimen, el Nagual.
+**DORIMEN:** ¡Nadie puede vencer al Nagual!
+**NIÑO:** ¡No bailo solo! ¡Baila conmigo todo mi pueblo!
+El dragón verde se une a la danza. El tambor roto libera una luz dorada. Dorimen se deshace en humo y plumas negras, sin violencia gráfica.
+**NARRADOR:** Así terminó Dorimen, vencido por la cultura, la tradición y la fe.
+**Avance:** Una sombra nueva se mueve entre las ruinas; dos ojos dorados se abren.
+**NARRADOR:** Pero la leyenda aún no termina… Continuará en la Temporada 2: El Inicio.
+
+## Cierre del compilado
+
+**Pantalla:** Temporada 1 Completa - Todos los derechos reservados - Instituto de Arte y Cultura General Gregorio García.
+**NARRADOR:** Sigue la historia del Danzante Legendario, comenta qué escena te gustó más y compártela con tu familia. ¡Que viva la danza!

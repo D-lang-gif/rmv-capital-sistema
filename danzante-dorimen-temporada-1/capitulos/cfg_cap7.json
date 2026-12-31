@@ -1,0 +1,40 @@
+{
+ "cap": "7",
+ "titulo": "El Corazón de la Ciudad",
+ "salida": "capitulo_07_el_corazon_de_la_ciudad.mp4",
+ "scenes": [
+  {
+   "key": "a",
+   "file": "c7a.mp4"
+  },
+  {
+   "key": "b",
+   "file": "c7b.mp4"
+  },
+  {
+   "key": "c",
+   "file": "c7c.mp4"
+  },
+  {
+   "key": "d",
+   "file": "c7d.mp4"
+  }
+ ],
+ "tension": [
+  [
+   0,
+   0.45,
+   0.8
+  ],
+  [
+   0.45,
+   0.68,
+   0.3
+  ],
+  [
+   0.68,
+   1,
+   0.95
+  ]
+ ]
+}

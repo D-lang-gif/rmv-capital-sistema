@@ -1,0 +1,294 @@
+{
+  "2": {
+    "a": [
+      [
+        "N",
+        "Cuenta la leyenda que aquella noche, el viejo maestro dio su última enseñanza al niño danzante."
+      ]
+    ],
+    "b": [
+      [
+        "M",
+        "Cuando tengas miedo… recuerda quién eres. Baila para recordar."
+      ]
+    ],
+    "c": [
+      [
+        "N",
+        "Le entregó su penacho de plumas, y se convirtió en plumas de luz."
+      ],
+      [
+        "O",
+        "No me deje solo…"
+      ]
+    ],
+    "d": [
+      [
+        "N",
+        "Entonces apareció la niña, la mejor amiga del niño danzante y guardiana de las sonajas."
+      ],
+      [
+        "A",
+        "No estás solo. Yo te acompaño."
+      ]
+    ],
+    "e": [
+      [
+        "N",
+        "Pero a su alrededor, en la oscuridad, se encendieron ojos rojos."
+      ],
+      [
+        "N",
+        "Continuará."
+      ]
+    ]
+  },
+  "3": {
+    "a": [
+      [
+        "N",
+        "Cuenta la leyenda que Dorimen tenía a su servicio a los jaguares negros: sus nahuales, que obedecían todas sus órdenes."
+      ]
+    ],
+    "b": [
+      [
+        "A",
+        "¿Qué quieren de nosotros?"
+      ],
+      [
+        "O",
+        "Quieren el tambor. ¡Corre!"
+      ]
+    ],
+    "c": [
+      [
+        "N",
+        "Huyeron entre los mezquites. La niña sacudió su sonaja, y el jaguar se detuvo un instante."
+      ]
+    ],
+    "d": [
+      [
+        "N",
+        "Pero frente a ellos apareció Dorimen, el Nagual."
+      ],
+      [
+        "D",
+        "No podrán escapar de mí."
+      ],
+      [
+        "N",
+        "Continuará."
+      ]
+    ]
+  },
+  "4": {
+    "a": [
+      [
+        "N",
+        "Cuenta la leyenda que los niños escaparon hasta el altar donde los danzantes de Luján rezaban a la Virgen de Guadalupe."
+      ]
+    ],
+    "b": [
+      [
+        "O",
+        "Virgencita, dame valor. No sé si podré."
+      ],
+      [
+        "A",
+        "Ponte el penacho. Tu maestro vive en cada paso que des."
+      ]
+    ],
+    "c": [
+      [
+        "N",
+        "El niño se puso el penacho y se ató las sonajas a los tobillos."
+      ]
+    ],
+    "d": [
+      [
+        "N",
+        "Entonces, la grieta del tambor empezó a brillar con luz dorada."
+      ],
+      [
+        "N",
+        "Continuará."
+      ]
+    ]
+  },
+  "5": {
+    "a": [
+      [
+        "N",
+        "Cuenta la leyenda que el niño danzante despertó su poder al comenzar a bailar."
+      ]
+    ],
+    "b": [
+      [
+        "M",
+        "Recuerda quién eres. Baila para recordar."
+      ],
+      [
+        "O",
+        "¿Y si no puedo?"
+      ],
+      [
+        "A",
+        "¡No tienes que demostrar nada! ¡Solo baila!"
+      ]
+    ],
+    "c": [
+      [
+        "N",
+        "El niño giró, y un anillo de luz dorada lo rodeó."
+      ]
+    ],
+    "d": [
+      [
+        "D",
+        "Así que despertaste…"
+      ],
+      [
+        "N",
+        "Continuará."
+      ]
+    ]
+  },
+  "6": {
+    "a": [
+      [
+        "N",
+        "Cuenta la leyenda que Dorimen, el Nagual, cantó para reunir a todos sus jaguares nahuales."
+      ],
+      [
+        "D",
+        "¡Jaguares míos, rodeen al niño!"
+      ]
+    ],
+    "b": [
+      [
+        "N",
+        "En ese momento llegó el dragón verde, el guardián que protege a los danzantes desde los tiempos antiguos."
+      ]
+    ],
+    "c": [
+      [
+        "G",
+        "Mientras tu corazón dance, yo estaré contigo."
+      ]
+    ],
+    "d": [
+      [
+        "D",
+        "Entonces apagaré la danza de toda la ciudad."
+      ],
+      [
+        "N",
+        "Continuará."
+      ]
+    ]
+  },
+  "7": {
+    "a": [
+      [
+        "N",
+        "Cuenta la leyenda que Dorimen llevó su oscuridad al corazón de la ciudad de Gómez Palacio."
+      ]
+    ],
+    "b": [
+      [
+        "O",
+        "¡Tengo miedo!"
+      ],
+      [
+        "A",
+        "No estás solo. Bailaremos juntos."
+      ]
+    ],
+    "c": [
+      [
+        "N",
+        "Los niños y los danzantes formaron el círculo de listones, con sus sonajas."
+      ]
+    ],
+    "d": [
+      [
+        "N",
+        "Pero Dorimen lanzó una ola oscura, y el niño perdió de vista a su amiga."
+      ],
+      [
+        "N",
+        "Continuará."
+      ]
+    ]
+  },
+  "8": {
+    "a": [
+      [
+        "N",
+        "Cuenta la leyenda que, antes de la última batalla, el niño danzante y la niña hicieron una promesa."
+      ]
+    ],
+    "b": [
+      [
+        "A",
+        "Tengo miedo… ¿Y si Dorimen gana?"
+      ],
+      [
+        "O",
+        "No estás sola. Te prometo que bailaremos juntos hasta el amanecer."
+      ]
+    ],
+    "c": [
+      [
+        "N",
+        "Juntaron el tambor y la sonaja, y los dos brillaron."
+      ]
+    ],
+    "d": [
+      [
+        "N",
+        "Entonces, Dorimen se convirtió en un enorme jaguar negro y cayó sobre la plaza."
+      ],
+      [
+        "N",
+        "Continuará."
+      ]
+    ]
+  },
+  "9": {
+    "a": [
+      [
+        "N",
+        "Cuenta la leyenda que en la gran plaza, el niño danzante enfrentó por última vez a Dorimen, el Nagual."
+      ]
+    ],
+    "b": [
+      [
+        "D",
+        "¡Nadie puede vencer al Nagual!"
+      ],
+      [
+        "O",
+        "¡No bailo solo! ¡Baila conmigo todo mi pueblo!"
+      ]
+    ],
+    "c": [
+      [
+        "N",
+        "El dragón verde se unió a la danza, y el tambor roto liberó una luz dorada."
+      ]
+    ],
+    "d": [
+      [
+        "N",
+        "Así terminó Dorimen, vencido por la cultura, la tradición y la fe."
+      ]
+    ],
+    "e": [
+      [
+        "N",
+        "Pero la leyenda aún no termina… Continuará en la Temporada 2: El Inicio."
+      ]
+    ]
+  }
+}

@@ -1,0 +1,56 @@
+{
+ "cap": "2",
+ "titulo": "La última enseñanza del maestro",
+ "salida": "capitulo_02_la_ultima_ensenanza_del_maestro.mp4",
+ "rain": true,
+ "scenes": [
+  {
+   "key": "a",
+   "file": "c2a2.mp4"
+  },
+  {
+   "key": "b",
+   "file": "c2b.mp4"
+  },
+  {
+   "key": "c",
+   "file": "c2c.mp4"
+  },
+  {
+   "key": "d",
+   "file": "c2d.mp4"
+  },
+  {
+   "key": "e",
+   "file": "c2e.mp4"
+  }
+ ],
+ "overlays": {
+  "d": [
+   {
+    "id": "nina",
+    "nombre": "LA NIÑA",
+    "papel": "Amiga del niño danzante, guardiana de las sonajas",
+    "color": [
+     255,
+     170,
+     220
+    ],
+    "a": 0.3,
+    "b": 4.6
+   }
+  ]
+ },
+ "tension": [
+  [
+   0,
+   0.25,
+   0.5
+  ],
+  [
+   0.6,
+   1,
+   0.6
+  ]
+ ]
+}
