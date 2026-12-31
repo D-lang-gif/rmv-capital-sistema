@@ -6,6 +6,10 @@ import { api, apiActiva, tokenApi, type AfiliadoAdmin } from "@/lib/banca/api";
 import { fmtFecha, fmtMXN } from "@/lib/banca/formato";
 import { popupAviso, popupConfirmar, popupRegistrada } from "@/lib/banca/popup";
 import { mensajeError, useUsuariosStore, type CuentaInterna, type TarjetaInterna, type TipoUsuario } from "@/lib/banca/usuarios";
+import { revisarRfc } from "@/lib/banca/rfc";
+import { escucharTimbres, type TimbreCfdi } from "@/lib/banca/timbrado";
+import { TimbrarMovimiento } from "./timbrado";
+import { useNexusStore } from "@/lib/nexus/store";
 import { cn } from "@/lib/utils";
 import { BotonShimmer, Campo, Card, Titulo, inputCls } from "./ui";
 import { SolicitudesRegistro } from "./solicitudes-registro";
@@ -82,7 +86,7 @@ export function Usuarios({ vistaInicial = "registro" }: { vistaInicial?: Vista }
       {vista === "registro" && <Registro onCreado={(id) => { setDetalle(id); setVista("lista"); }} />}
       {vista === "lista" && (detalle ? <Detalle id={detalle} onVolver={() => setDetalle(null)} /> : <Lista onVer={setDetalle} />)}
       {vista === "transferir" && <Transferir />}
-      {vista === "movimientos" && <MovimientosInternos />}
+      {vista === "movimientos" && <MovimientosInternos timbrar />}
       {vista === "servidor" && <AfiliadosServidor />}
     </div>
   );
@@ -288,17 +292,24 @@ export function CuentaCard({ c, bloqueado, admin }: { c: CuentaInterna; bloquead
   const emitirTarjeta = useUsuariosStore((s) => s.emitirTarjeta);
   const abonar = useUsuariosStore((s) => s.abonarInterno);
   const [monto, setMonto] = useState("");
+  const [rfcAbono, setRfcAbono] = useState("");
   const [busy, setBusy] = useState(false);
   const inactiva = bloqueado || c.estado !== "activa";
 
   async function onAbonar() {
     const m = Math.round(Number(monto.replace(/,/g, "")) * 100) / 100;
     if (!Number.isFinite(m) || m <= 0) return popupAviso("Monto no válido", "Escribe un monto mayor a cero.");
+    const rfc = rfcAbono.trim().toUpperCase();
+    if (rfc) {
+      const rv = revisarRfc(rfc);
+      if (!rv.ok) return popupAviso("RFC del destinatario no válido", rv.motivo);
+    }
     setBusy(true);
     try {
-      const folio = await abonar(c.id, m);
+      const folio = await abonar(c.id, m, { rfc: rfc || null });
       setMonto("");
-      popupRegistrada([["Cuenta", c.numero], ["Abono", fmtMXN(m)]], folio);
+      setRfcAbono("");
+      popupRegistrada([["Cuenta", c.numero], ["Abono", fmtMXN(m)], ...(rfc ? ([["RFC del destinatario", rfc]] as Array<[string, string]>) : [])], folio);
     } catch (e) {
       popupAviso("No se pudo abonar", mensajeError(e), "error");
     } finally {
@@ -324,6 +335,7 @@ export function CuentaCard({ c, bloqueado, admin }: { c: CuentaInterna; bloquead
         <div className="flex flex-wrap items-center gap-2">
           <BotonMini disabled={inactiva || tarjetas.length > 0} onClick={() => intentar(() => emitirTarjeta(c.id), "No se pudo emitir la tarjeta")}><CreditCard /> Emitir tarjeta virtual</BotonMini>
           <input aria-label="Monto del abono" inputMode="decimal" className={cn(inputCls, "h-8 w-32 text-xs")} value={monto} onChange={(e) => setMonto(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="Monto MXN" disabled={inactiva} />
+          <input aria-label="RFC del destinatario" className={cn(inputCls, "h-8 w-40 font-mono text-xs uppercase")} value={rfcAbono} onChange={(e) => setRfcAbono(e.target.value.toUpperCase().slice(0, 13))} placeholder="RFC destinatario (opcional)" disabled={inactiva} />
           <BotonMini disabled={inactiva || busy} onClick={onAbonar}><Plus /> Abono interno</BotonMini>
         </div>
       )}
@@ -373,29 +385,58 @@ export function TarjetaVirtual({ t, bloqueado }: { t: TarjetaInterna; bloqueado:
 
 /* ─────────────────────── Transferencia interna ─────────────────────── */
 /** Si `soloDe` se indica, el origen se limita a las cuentas de ese usuario. */
-export function Transferir({ soloDe }: { soloDe?: string }) {
+export function Transferir({ soloDe, propia }: { soloDe?: string; propia?: boolean }) {
   const usuarios = useUsuariosStore((s) => s.usuarios);
   const todas = useUsuariosStore((s) => s.cuentas).filter((c) => c.estado === "activa");
   const mover = useUsuariosStore((s) => s.moverSaldo);
+  const transferirPropia = useUsuariosStore((s) => s.transferirPropia);
+  const buscarDestino = useUsuariosStore((s) => s.buscarDestino);
   const origenes = soloDe ? todas.filter((c) => c.usuarioId === soloDe) : todas;
   const [o, setO] = useState("");
   const [d, setD] = useState("");
   const [monto, setMonto] = useState("");
+  const [rfc, setRfc] = useState("");
   const titular = (c: CuentaInterna) => usuarios.find((u) => u.id === c.usuarioId)?.nombre ?? "—";
+  const porNumero = !!soloDe || !!propia;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     const co = origenes.find((c) => c.id === o);
-    const cd = soloDe ? todas.find((c) => c.numero === d.trim().toUpperCase()) : todas.find((c) => c.id === d);
     const m = Math.round(Number(monto.replace(/,/g, "")) * 100) / 100;
-    if (!co || !cd || co.id === cd.id) return popupAviso("Cuentas no válidas", "Elige dos cuentas internas activas distintas.");
+    const rfcLimpio = rfc.trim().toUpperCase();
+    if (rfcLimpio) {
+      const rv = revisarRfc(rfcLimpio);
+      if (!rv.ok) return popupAviso("RFC del destinatario no válido", rv.motivo);
+    }
     if (!Number.isFinite(m) || m <= 0) return popupAviso("Monto no válido", "Escribe un monto mayor a cero.");
+    if (!co) return popupAviso("Cuentas no válidas", "Elige la cuenta origen.");
     if (m > co.saldo) return popupAviso("Saldo insuficiente", `La cuenta origen tiene ${fmtMXN(co.saldo)}.`);
-    const filas: Array<[string, string]> = [["Origen", co.numero], ["Destino", `${cd.numero} · ${titular(cd)}`], ["Monto", fmtMXN(m)]];
+    let destinoTxt = "";
+    let cd: CuentaInterna | undefined;
+    const numeroDestino = d.trim().toUpperCase();
+    if (propia) {
+      try {
+        const dest = await buscarDestino(numeroDestino);
+        if (!dest) return popupAviso("Cuenta destino no encontrada", "No existe una cuenta interna con ese número.");
+        if (dest.cuentaId === co.id) return popupAviso("Cuentas no válidas", "La cuenta destino debe ser distinta de la cuenta origen.");
+        destinoTxt = dest.numero + (dest.nombre ? " · " + dest.nombre : "");
+      } catch (err) {
+        return popupAviso("No se pudo revisar la cuenta destino", mensajeError(err), "error");
+      }
+    } else {
+      cd = soloDe ? todas.find((c) => c.numero === numeroDestino) : todas.find((c) => c.id === d);
+      if (!cd || co.id === cd.id) return popupAviso("Cuentas no válidas", "Elige dos cuentas internas activas distintas.");
+      destinoTxt = `${cd.numero} · ${titular(cd)}`;
+    }
+    const filas: Array<[string, string]> = [["Origen", co.numero], ["Destino", destinoTxt], ["Monto", fmtMXN(m)]];
+    if (rfcLimpio) filas.push(["RFC del destinatario", rfcLimpio]);
     if (!(await popupConfirmar("¿Confirmar transferencia interna?", filas))) return;
     try {
-      const folio = await mover(co.id, cd.id, m);
+      const folio = propia
+        ? await transferirPropia(co.id, numeroDestino, m, { rfc: rfcLimpio || null })
+        : await mover(co.id, cd!.id, m, { rfc: rfcLimpio || null });
       setMonto("");
+      setRfc("");
       await popupRegistrada(filas, folio);
     } catch (err) {
       popupAviso("No se pudo transferir", mensajeError(err), "error");
@@ -417,7 +458,7 @@ export function Transferir({ soloDe }: { soloDe?: string }) {
             {origenes.map((c) => <option key={c.id} value={c.id}>{`${c.numero} · ${titular(c)} · ${fmtMXN(c.saldo)}`}</option>)}
           </select>
         </Campo>
-        {soloDe ? (
+        {porNumero ? (
           <Campo label="Cuenta destino" htmlFor="tr-d" hint="Formato RMV-XXXX-XXXX">
             <input id="tr-d" className={cn(inputCls, "font-mono uppercase")} value={d} onChange={(e) => setD(e.target.value)} placeholder="RMV-XXXX-XXXX" maxLength={13} />
           </Campo>
@@ -431,6 +472,9 @@ export function Transferir({ soloDe }: { soloDe?: string }) {
         )}
         <Campo label="Monto (MXN)" htmlFor="tr-m">
           <input id="tr-m" inputMode="decimal" className={inputCls} value={monto} onChange={(e) => setMonto(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0.00" />
+        </Campo>
+        <Campo label="RFC del destinatario (opcional)" htmlFor="tr-rfc" hint={rfc.trim() ? (revisarRfc(rfc).ok ? "✓ RFC válido" : (revisarRfc(rfc) as { ok: false; motivo: string }).motivo) : "12 o 13 caracteres"}>
+          <input id="tr-rfc" className={cn(inputCls, "font-mono uppercase")} value={rfc} onChange={(e) => setRfc(e.target.value.toUpperCase().slice(0, 13))} placeholder="XAXX010101000" maxLength={13} autoComplete="off" />
         </Campo>
         <BotonShimmer type="submit" className="self-start"><ArrowLeftRight /> Transferir</BotonShimmer>
       </form>
@@ -462,8 +506,15 @@ export function EstadoNube() {
 }
 
 /** Movimientos de cuentas internas (Firestore, en vivo). */
-export function MovimientosInternos({ titulo = "Movimientos internos" }: { titulo?: string }) {
+export function MovimientosInternos({ titulo = "Movimientos internos", timbrar = false }: { titulo?: string; timbrar?: boolean }) {
   const movs = useUsuariosStore((s) => s.movimientos);
+  const rol = useNexusStore((s) => s.rol);
+  const uidActual = useNexusStore((s) => s.usuarioId);
+  const [timbres, setTimbres] = useState<Record<string, TimbreCfdi>>({});
+  useEffect(() => {
+    if (!timbrar) return;
+    return escucharTimbres(setTimbres, rol === "admin" ? undefined : uidActual);
+  }, [timbrar, rol, uidActual]);
   const cuentas = useUsuariosStore((s) => s.cuentas);
   const numero = (id: string) => cuentas.find((c) => c.id === id)?.numero ?? "";
   const etiqueta = { ABONO: "ABONO", ENVIO: "ENVÍO", RECEPCION: "RECEPCIÓN" } as const;
@@ -475,18 +526,24 @@ export function MovimientosInternos({ titulo = "Movimientos internos" }: { titul
       ) : (
         <ul className="flex flex-col divide-y divide-border" data-testid="movimientos-internos">
           {movs.map((m) => (
-            <li key={m.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
-              <div className="min-w-0">
+            <li key={m.id} className="py-3">
+              <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+              <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-sm font-medium">
                   <span className="rounded bg-[rgba(0,212,170,0.12)] px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-accent">{etiqueta[m.tipo] ?? m.tipo}</span>
                   <span className="truncate">{m.concepto}</span>
                 </p>
                 <p className="mt-0.5 truncate text-xs text-fg-subtle">{fmtFecha(m.fecha)}{numero(m.cuentaId) ? ` · ${numero(m.cuentaId)}` : ""}</p>
+                {m.rfcDestinatario ? (
+                  <p className="mt-0.5 text-xs text-fg-muted" data-testid="mov-rfc">RFC destinatario: <span className="font-mono">{m.rfcDestinatario}</span>{m.nombreDestinatario ? ` · ${m.nombreDestinatario}` : ""}</p>
+                ) : null}
               </div>
               <div className="text-right">
                 <p className="font-semibold tabular">{fmtMXN(m.monto)}</p>
                 <p className="font-mono text-[11px] text-accent">{m.folio}</p>
               </div>
+              </div>
+              {timbrar && (rol === "admin" || m.uid === uidActual) ? <TimbrarMovimiento m={m} timbre={timbres[m.id]} solicitadoPor={rol === "admin" ? "admin" : "usuario"} /> : null}
             </li>
           ))}
         </ul>

@@ -10,6 +10,7 @@ import {
   TITULAR,
 } from "@/lib/banca/datos";
 import { bancoDeClabe, clabeValida, fmtMXN } from "@/lib/banca/formato";
+import { revisarRfc } from "@/lib/banca/rfc";
 import { popupAviso, popupConfirmar, popupRegistrada } from "@/lib/banca/popup";
 import { saldoDisponible, useBancaStore, type TipoMovimiento } from "@/lib/banca/store";
 import { cn } from "@/lib/utils";
@@ -50,6 +51,7 @@ function Lateral({ tipo }: { tipo: TipoMovimiento }) {
                   <span className="shrink-0 tabular">{m.monto === 0 ? "—" : fmtMXN(m.monto)}</span>
                 </div>
                 <p className="font-mono text-[11px] text-accent">{m.folio}</p>
+                {m.rfcDestinatario ? <p className="font-mono text-[11px] text-fg-muted">RFC {m.rfcDestinatario}</p> : null}
               </li>
             ))}
           </ul>
@@ -75,7 +77,9 @@ export function Spei() {
   const [clabe, setClabe] = useState("");
   const [monto, setMonto] = useState("");
   const [concepto, setConcepto] = useState("");
+  const [rfc, setRfc] = useState("");
   const banco = bancoDeClabe(clabe);
+  const rfcRev = revisarRfc(rfc);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -83,10 +87,12 @@ export function Spei() {
     if (!clabeValida(clabe)) return popupAviso("CLABE no válida", "Revisa los 18 dígitos de la CLABE destino.");
     if (m == null) return popupAviso("Monto no válido", "Escribe un monto mayor a cero.");
     if (m > saldo) return popupAviso("Saldo insuficiente", `El saldo disponible es ${fmtMXN(saldo)}.`);
+    if (!rfcRev.ok) return popupAviso("RFC del destinatario no válido", rfcRev.motivo);
     const filas: Array<[string, string]> = [
       ["Origen", CUENTA_ORIGEN],
       ["CLABE destino", clabe],
       ...(banco ? ([["Banco", banco]] as Array<[string, string]>) : []),
+      ["RFC del destinatario", rfcRev.rfc],
       ["Monto", fmtMXN(m)],
       ["Concepto", concepto || "—"],
     ];
@@ -96,10 +102,12 @@ export function Spei() {
       descripcion: `SPEI a ${banco ?? "CLABE"} ····${clabe.slice(-4)}`,
       detalle: concepto || "Sin concepto",
       monto: -m,
+      rfcDestinatario: rfcRev.rfc,
     });
     setClabe("");
     setMonto("");
     setConcepto("");
+    setRfc("");
     await popupRegistrada(filas, mov.folio);
   }
 
@@ -127,6 +135,21 @@ export function Spei() {
               placeholder="18 dígitos"
               value={clabe}
               onChange={(e) => setClabe(e.target.value.replace(/\D/g, "").slice(0, 18))}
+            />
+          </Campo>
+          <Campo
+            label="RFC del destinatario"
+            htmlFor="spei-rfc"
+            hint={rfc.length === 0 ? "Obligatorio · 12 (persona moral) o 13 (persona física) caracteres" : rfcRev.ok ? "✓ RFC válido" : rfcRev.motivo}
+          >
+            <input
+              id="spei-rfc"
+              className={cn(inputCls, "font-mono uppercase tracking-wider")}
+              autoComplete="off"
+              maxLength={13}
+              placeholder="XAXX010101000"
+              value={rfc}
+              onChange={(e) => setRfc(e.target.value.toUpperCase().replace(/\s/g, "").slice(0, 13))}
             />
           </Campo>
           <Campo label="Monto (MXN)" htmlFor="spei-monto">

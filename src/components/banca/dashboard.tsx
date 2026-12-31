@@ -154,6 +154,7 @@ export function Movimientos({ limite }: { limite?: number }) {
                 <p className="mt-0.5 truncate text-xs text-fg-subtle">
                   {fmtFecha(m.fecha)} · {m.detalle}
                 </p>
+                {m.rfcDestinatario ? <p className="mt-0.5 text-xs text-fg-muted">RFC destinatario: <span className="font-mono">{m.rfcDestinatario}</span></p> : null}
               </div>
               <div className="text-right">
                 <p className={`font-semibold tabular ${m.monto < 0 ? "text-fg" : "text-fg-muted"}`}>
