@@ -14,6 +14,8 @@ export type Movimiento = {
   fecha: string;
   /** Usuarios internos involucrados (para la vista "Mi cuenta"). */
   usuarioIds?: string[];
+  /** RFC de la persona a la que va dirigido el movimiento. */
+  rfcDestinatario?: string;
 };
 
 export type BancaTab =

@@ -29,8 +29,16 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid;
       allow update, delete: if false;
     }
+    // ── config/servidor: URL del servidor RMV y datos fiscales del emisor para timbrar ──
+    // Los usuarios activos pueden leerla (la necesitan para timbrar sus movimientos).
+    // Nunca guarda credenciales del PAC: esas viven solo en el servidor.
+    match /config/servidor {
+      allow read: if esAdmin() || perfilActivo();
+      allow write: if esAdmin()
+        && request.resource.data.keys().hasOnly(['url', 'rutaTimbrado', 'rfcEmisor', 'nombreEmisor', 'regimenFiscal', 'codigoPostal', 'usoCfdi', 'actualizadoEn']);
+    }
     match /config/{otro} {
-      allow read, write: if esAdmin() && otro != 'admin';
+      allow read, write: if esAdmin() && otro != 'admin' && otro != 'servidor';
     }
 
     // ── usuarios/{uid} ──
@@ -53,22 +61,95 @@ service cloud.firestore {
     }
 
     // ── cuentas/{id} (tarjeta incrustada) ──
+    // Transferencia hecha por el propio usuario: solo cambia el saldo (y la marca del folio),
+    // y el cambio debe cuadrar exactamente con el comprobante transferencias/{folio}
+    // que se crea en la misma transacción.
+    function transferenciaPropia(id) {
+      let folio = request.resource.data.get('ultimoFolioTransferencia', '');
+      let t = getAfter(/databases/$(database)/documents/transferencias/$(folio)).data;
+      return perfilActivo()
+        && folio is string && folio.size() > 0
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['saldo', 'ultimoFolioTransferencia'])
+        && request.resource.data.saldo is number
+        && resource.data.estado == 'activa'
+        && t.creadoPor == request.auth.uid
+        && t.folio == folio
+        && t.monto is number && t.monto > 0
+        && (
+          (t.origenId == id && resource.data.uid == request.auth.uid && t.origenUid == request.auth.uid
+            && request.resource.data.saldo == resource.data.saldo - t.monto
+            && request.resource.data.saldo >= 0)
+          ||
+          (t.destinoId == id && t.origenId != id && t.destinoUid == resource.data.uid
+            && request.resource.data.saldo == resource.data.saldo + t.monto)
+        );
+    }
     match /cuentas/{id} {
-      allow read: if esAdmin() || (perfilActivo() && resource.data.uid == request.auth.uid);
+      // Un usuario activo puede leer (get) otra cuenta solo dentro de su transferencia;
+      // listar sigue limitado a sus propias cuentas.
+      allow get: if esAdmin() || (perfilActivo() && resource.data.uid == request.auth.uid);
+      allow list: if esAdmin() || (perfilActivo() && resource.data.uid == request.auth.uid);
       allow create: if esAdmin()
         && request.resource.data.saldo is number && request.resource.data.saldo == 0
         && exists(/databases/$(database)/documents/usuarios/$(request.resource.data.uid));
-      allow update: if esAdmin()
+      allow update: if (esAdmin()
         && request.resource.data.saldo is number && request.resource.data.saldo >= 0
-        && request.resource.data.uid == resource.data.uid;
+        && request.resource.data.uid == resource.data.uid)
+        || transferenciaPropia(id);
       allow delete: if false;
     }
 
+    // ── directorio/{numero}: número de cuenta → id, dueño, estado y nombre (sin saldos) ──
+    match /directorio/{numero} {
+      allow get: if esAdmin() || perfilActivo();
+      allow list: if esAdmin();
+      allow write: if esAdmin();
+    }
+
+    // ── transferencias/{folio}: comprobante de una transferencia hecha por el usuario ──
+    match /transferencias/{folio} {
+      allow read: if esAdmin() || (perfilActivo() && resource.data.creadoPor == request.auth.uid);
+      allow create: if perfilActivo()
+        && request.resource.data.keys().hasOnly(['folio', 'origenId', 'destinoId', 'origenUid', 'destinoUid', 'monto', 'rfcDestinatario', 'nombreDestinatario', 'creadoPor', 'fecha'])
+        && request.resource.data.folio == folio
+        && request.resource.data.creadoPor == request.auth.uid
+        && request.resource.data.origenUid == request.auth.uid
+        && request.resource.data.monto is number && request.resource.data.monto > 0
+        && request.resource.data.origenId != request.resource.data.destinoId
+        && get(/databases/$(database)/documents/cuentas/$(request.resource.data.origenId)).data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/cuentas/$(request.resource.data.origenId)).data.ultimoFolioTransferencia == folio
+        && getAfter(/databases/$(database)/documents/cuentas/$(request.resource.data.destinoId)).data.ultimoFolioTransferencia == folio;
+      allow update, delete: if false;
+    }
+
     // ── movimientos/{id}: libro inmutable ──
+    function movimientoPropio(id) {
+      let d = request.resource.data;
+      let t = getAfter(/databases/$(database)/documents/transferencias/$(d.folio)).data;
+      return perfilActivo()
+        && d.keys().hasOnly(['folio', 'cuentaId', 'uid', 'tipo', 'monto', 'concepto', 'fecha', 'rfcDestinatario', 'nombreDestinatario'])
+        && t.creadoPor == request.auth.uid
+        && (
+          (id == d.folio + '-E' && d.tipo == 'ENVIO' && d.cuentaId == t.origenId && d.uid == request.auth.uid && d.monto == -t.monto)
+          ||
+          (id == d.folio + '-R' && d.tipo == 'RECEPCION' && d.cuentaId == t.destinoId && d.uid == t.destinoUid && d.monto == t.monto)
+        );
+    }
     match /movimientos/{id} {
       allow read: if esAdmin() || (perfilActivo() && resource.data.uid == request.auth.uid);
-      allow create: if esAdmin() && request.resource.data.monto is number;
+      allow create: if (esAdmin() && request.resource.data.monto is number) || movimientoPropio(id);
       allow update, delete: if false;
+    }
+
+    // ── timbres_cfdi/{movimientoId}: resultado del timbrado CFDI de un movimiento ──
+    // El libro de movimientos no se modifica; el timbre se guarda aparte y se muestra junto al movimiento.
+    match /timbres_cfdi/{id} {
+      allow read: if esAdmin() || (perfilActivo() && resource.data.uid == request.auth.uid);
+      allow create, update: if (esAdmin() || (perfilActivo()
+          && request.resource.data.uid == request.auth.uid
+          && get(/databases/$(database)/documents/movimientos/$(id)).data.uid == request.auth.uid))
+        && request.resource.data.keys().hasOnly(['movimientoId', 'uid', 'folio', 'uuid', 'folioFiscal', 'estado', 'mensaje', 'rfcEmisor', 'rfcReceptor', 'nombreReceptor', 'usoCfdi', 'regimenFiscal', 'codigoPostal', 'monto', 'timbradoEn', 'solicitadoPor']);
+      allow delete: if false;
     }
 
     // ── soberano/**: Pasarela y conciliación (solo el administrador) ──
